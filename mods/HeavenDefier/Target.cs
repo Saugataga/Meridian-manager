@@ -1,5 +1,6 @@
 using Cultivation.Sim.Characters;
 using Meridian;
+using Meridian.UI;
 
 namespace HeavenDefier;
 
@@ -51,6 +52,43 @@ public static class Target
             Changed?.Invoke();
         };
     }
+
+    /// <summary>
+    /// Goes back to the player if the chosen NPC has died or left the world. Returns the gone NPC
+    /// (so the caller can say so), or null if nothing changed.
+    /// </summary>
+    internal static Character? DropIfGone()
+    {
+        if (npcId is not int id || Game.World == null)
+            return null;
+        Character? npc = Game.World.Find(id);
+        if (npc is { Alive: true })
+            return null;
+        npcId = null;
+        Changed?.Invoke();
+        return npc;
+    }
+
+    /// <summary>Runs a one-shot edit on <see cref="Current"/>, then redraws the game so it shows at once.</summary>
+    internal static void WithTarget(Action<Character> action)
+    {
+        if (Current is { } c)
+        {
+            action(c);
+            Game.RefreshScreen();
+        }
+        else
+            Ui.Toast("Load a journey first.", ToastKind.Warning);
+    }
+
+    /// <summary>"you" for the player, else the NPC's name: for headings and toasts.</summary>
+    internal static string Who => IsPlayer || Current == null ? "you" : Current.FullName;
+
+    /// <summary>"you" or "they".</summary>
+    internal static string They => IsPlayer ? "you" : "they";
+
+    /// <summary>"Your" or "Li Wei's".</summary>
+    internal static string Whose => IsPlayer || Current == null ? "Your" : Current.FullName + "'s";
 
     /// <summary>"Yang Dao (you)" or "Li Wei".</summary>
     public static string Describe(Character c) => ReferenceEquals(c, Game.Player) ? $"{c.FullName} (you)" : c.FullName;
