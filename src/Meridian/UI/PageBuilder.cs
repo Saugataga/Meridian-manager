@@ -6,6 +6,9 @@ namespace Meridian.UI;
 /// <summary>A labelled bar for <see cref="SectionBuilder.Meters"/>.</summary>
 public readonly record struct Meter(string Label, double Value, double Max = 100, string? Text = null);
 
+/// <summary>One entry of <see cref="SectionBuilder.Items"/>: <paramref name="Key"/> is passed back when its button is pressed.</summary>
+public readonly record struct ListItem(string Key, string Title, string Description = "");
+
 /// <summary>
 /// Builds a page out of sections and rows, using the game's own controls, so pages from any mod
 /// look like part of Ascension Sandbox.
@@ -289,6 +292,78 @@ public sealed class SectionBuilder
                 cells[i].Value.Text = m.Text ?? m.Value.ToString("0");
                 cells[i].Bar.MaxValue = m.Max;
                 cells[i].Bar.Value = m.Value;
+            }
+        });
+        last = null;
+        return this;
+    }
+
+    /// <summary>
+    /// A list that changes, re-read on every refresh: one row per entry, each with a button (e.g.
+    /// "Remove") that passes the entry's key to <paramref name="onClick"/>. <paramref name="emptyText"/>
+    /// shows when there are none.
+    /// </summary>
+    public SectionBuilder Items(Func<IReadOnlyList<ListItem>> items, string buttonText, Action<string> onClick, string emptyText = "None.")
+    {
+        var list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        list.AddThemeConstantOverride("separation", 14);
+        Label empty = PageBuilder.Wrapped(emptyText, Styles.Dim);
+        rows.AddChild(list);
+        rows.AddChild(empty);
+
+        bool requires = page.NeedsJourney || needsJourney;
+        if (requires)
+            page.HasJourneyRows = true;
+        bool enabled = !requires;
+        var buttons = new List<Button>();
+        page.Enablers.Add(hasJourney =>
+        {
+            enabled = !requires || hasJourney;
+            foreach (Button b in buttons)
+                b.Disabled = !enabled;
+        });
+
+        string shown = "\0";
+        var labels = new List<(Label Title, Label Desc)>();
+        page.Refreshers.Add(() =>
+        {
+            IReadOnlyList<ListItem> current = items();
+            empty.Visible = current.Count == 0;
+            list.Visible = current.Count > 0;
+            string keys = string.Join("\n", current.Select(i => i.Key));
+            if (keys != shown)
+            {
+                shown = keys;
+                foreach (Node child in list.GetChildren())
+                {
+                    list.RemoveChild(child);
+                    child.QueueFree();
+                }
+                buttons.Clear();
+                labels.Clear();
+                foreach (ListItem item in current)
+                {
+                    string key = item.Key;
+                    var text = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+                    text.AddThemeConstantOverride("separation", 0);
+                    var title = new Label();
+                    Label desc = PageBuilder.Wrapped("", Styles.Dim);
+                    text.AddChild(title);
+                    text.AddChild(desc);
+                    Button button = MakeButton(buttonText);
+                    button.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+                    button.Disabled = !enabled;
+                    button.Pressed += () => Apply(buttonText, () => onClick(key));
+                    list.AddChild(HBox(24, text, button));
+                    buttons.Add(button);
+                    labels.Add((title, desc));
+                }
+            }
+            for (int i = 0; i < labels.Count && i < current.Count; i++)
+            {
+                labels[i].Title.Text = current[i].Title;
+                labels[i].Desc.Text = current[i].Description;
+                labels[i].Desc.Visible = current[i].Description.Length > 0;
             }
         });
         last = null;
