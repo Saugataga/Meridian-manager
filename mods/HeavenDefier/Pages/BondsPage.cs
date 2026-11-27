@@ -403,11 +403,19 @@ internal sealed class BondsPage : IPage
             // Wording only.
         }
         if (words.Length > 0)
-            return words;
+            return Readable(words);
         if (!who.Relations.ContainsKey(c.Id) && !c.Relations.ContainsKey(who.Id))
             return "Strangers";
         return c.OpinionOf(who.Id) >= 40 && !who.Relations.ContainsKey(c.Id) ? "Admirer" : "Acquaintance";
     }
+
+    /// <summary>The game describes some bonds by their code names ("SwornSibling", "ConsortOf"): space them into words.</summary>
+    private static string Readable(string words) => string.Join(", ", words.Split(", ").Select(w => w switch
+    {
+        "ConsortOf" => "Consort of",
+        "SwornSibling" => "Sworn sibling",
+        _ => System.Text.RegularExpressions.Regex.Replace(w, "(?<=[a-z])(?=[A-Z])", " ").Replace(" Of", " of"),
+    }));
 
     private void RefreshEnabled()
     {
