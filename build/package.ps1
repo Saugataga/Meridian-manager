@@ -45,9 +45,12 @@ New-Item -ItemType Directory -Force (Join-Path $payload "mods/meridian.heavendef
 
 Write-Host "Meridian $version -> $out"
 
-# 1. The Manager (framework-dependent: needs the .NET 8+ desktop runtime, like the patcher).
+# 1. The Manager: one self-contained exe, so players need nothing installed (no .NET runtime).
+#    Native libraries (Skia, HarfBuzz) are bundled into the exe and extracted on first run.
 Invoke-Dotnet (@("publish", (Join-Path $root "tools/Meridian.Manager/Meridian.Manager.csproj"),
-    "-r", $Runtime, "--self-contained", "false", "-o", $out) + $common)
+    "-r", $Runtime, "--self-contained", "true", "-o", $out,
+    "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true",
+    "-p:EnableCompressionInSingleFile=true", "-p:DebugType=none") + $common)
 
 # 2. The loader and Harmony.
 $loaderOut = Join-Path $staging "meridian"
@@ -60,5 +63,12 @@ Invoke-Dotnet (@("build", (Join-Path $root "mods/HeavenDefier/HeavenDefier.cspro
 Copy-Item (Join-Path $modOut "HeavenDefier.dll"), (Join-Path $root "mods/HeavenDefier/manifest.json") (Join-Path $payload "mods/meridian.heavendefier")
 
 Remove-Item -Recurse -Force $staging
+# The patcher is linked into the Manager; its own runtime file is not needed beside the single exe.
+Get-ChildItem $out -Filter "*.runtimeconfig.json" | Remove-Item -Force
 Get-ChildItem -Recurse $payload | ForEach-Object { Write-Host ("  payload/" + $_.FullName.Substring($payload.Length + 1)) }
-Write-Host "Done."
+
+# The file to share: Meridian-<version>.zip, holding the Meridian-<version> folder.
+$zip = Join-Path $root "artifacts/Meridian-$version.zip"
+if (Test-Path $zip) { Remove-Item -Force $zip }
+Compress-Archive -Path $out -DestinationPath $zip
+Write-Host ("Done: {0} ({1:N1} MB)" -f $zip, ((Get-Item $zip).Length / 1MB))
