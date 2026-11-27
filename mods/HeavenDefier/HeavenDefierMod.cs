@@ -17,11 +17,9 @@ public sealed class HeavenDefierMod : Mod
         Instance = this;
         Settings = Config<Settings>();
 
-        DaoFeature.Install(Harmony);
-        TemperingFeature.Install(Harmony);
-        CraftingFeature.Install(Harmony);
-
-        Pages.Register();
+        Target.Install();
+        FeatureRegistry.InstallAll(Harmony);
+        Pages.PageRegistry.Register();
         RegisterHotkeys();
 
         Log.Info("Heaven Defier ready");

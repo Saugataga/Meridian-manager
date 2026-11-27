@@ -10,6 +10,7 @@ namespace HeavenDefier.Features;
 /// Immortal-grade scripture, a fully built abode facility) and a luck roll on Masterpieces.Chance
 /// both pass. Skill levels run 0-100; 95 and above is Saint.
 /// </summary>
+[Feature]
 internal static class CraftingFeature
 {
     public const string MasterpieceFeature = "crafting.masterpiece";

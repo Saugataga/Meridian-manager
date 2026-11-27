@@ -14,6 +14,7 @@ namespace HeavenDefier.Features;
 /// (ArtCreation.TemperMove for the player's own tempering, TemperByInstinct for the auto path)
 /// and only touch moves the player makes.
 /// </summary>
+[Feature]
 internal static class TemperingFeature
 {
     public const string PerfectFeature = "tempering.perfect";

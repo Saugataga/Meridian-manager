@@ -24,6 +24,7 @@ public static class Ui
     public const string MeridianGroup = "Meridian";
 
     private static readonly List<PageSpec> pages = new();
+    internal static readonly Dictionary<string, Func<Control>> GroupBars = new();
     private static Panel? panel;
 
     public static IReadOnlyList<PageSpec> Pages => pages;
@@ -43,6 +44,13 @@ public static class Ui
             throw new ArgumentException($"A page with id {id} already exists.");
         pages.Add(new PageSpec { Id = id, Title = title, Group = group, Subtitle = subtitle, Build = build });
     }
+
+    /// <summary>
+    /// Adds a bar under a group's page tabs, shown on all of that group's pages (e.g. a picker for
+    /// whose character the pages edit). Call from OnLoad; <paramref name="build"/> runs once, when
+    /// the window is built. The bar keeps itself up to date (e.g. via <see cref="Events.Frame"/>).
+    /// </summary>
+    public static void SetGroupBar(string group, Func<Control> build) => GroupBars[group] = build;
 
     /// <summary>Shows a short message in the window's status bar.</summary>
     public static void Toast(string message, ToastKind kind = ToastKind.Info)

@@ -34,7 +34,7 @@ internal sealed class Panel
     {
         public required string Name;
         public required Button Tab;
-        public required HFlowContainer PageTabs;
+        public required Control PageTabs;
         public readonly List<PageEntry> Pages = new();
     }
 
@@ -143,10 +143,25 @@ internal sealed class Panel
         foreach (string name in names)
         {
             var tab = new Button { Text = name, ThemeTypeVariation = Styles.GroupTab, ToggleMode = true, ButtonGroup = groupButtons, FocusMode = Control.FocusModeEnum.None };
-            var pageTabs = new HFlowContainer { Visible = false };
+            var pageTabs = new HFlowContainer();
             pageTabs.AddThemeConstantOverride("h_separation", 4);
             pageTabs.AddThemeConstantOverride("v_separation", 4);
-            var group = new GroupEntry { Name = name, Tab = tab, PageTabs = pageTabs };
+            // The group's page tabs, then its bar if it has one; shown together when the group is.
+            var groupArea = new VBoxContainer { Visible = false };
+            groupArea.AddThemeConstantOverride("separation", 8);
+            groupArea.AddChild(pageTabs);
+            if (Ui.GroupBars.TryGetValue(name, out Func<Control>? buildBar))
+            {
+                try
+                {
+                    groupArea.AddChild(buildBar());
+                }
+                catch (Exception e)
+                {
+                    Log.Error($"The {name} bar failed to build", e);
+                }
+            }
+            var group = new GroupEntry { Name = name, Tab = tab, PageTabs = groupArea };
 
             var pageButtons = new ButtonGroup();
             foreach (PageSpec spec in pages.Where(p => p.Group == name))
@@ -161,7 +176,7 @@ internal sealed class Panel
 
             tab.Pressed += () => Show(group.Pages.First());
             groupTabs.AddChild(tab);
-            pageTabHost.AddChild(pageTabs);
+            pageTabHost.AddChild(groupArea);
             groups.Add(group);
         }
 

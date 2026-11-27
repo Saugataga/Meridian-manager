@@ -7,6 +7,7 @@ namespace HeavenDefier.Features;
 /// Dao comprehension. Every Dao gain in the game (contemplation, practice, art making, karma...)
 /// goes through Character.GainDao, so one hook covers them all.
 /// </summary>
+[Feature]
 internal static class DaoFeature
 {
     public const string SpeedFeature = "dao.speed";
