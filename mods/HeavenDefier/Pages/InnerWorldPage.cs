@@ -28,11 +28,13 @@ internal sealed class InnerWorldPage : IPage
             .Text(() => Target.Current is { } c ? Summary(c) : "Continue or load a journey to see the inner world.")
             .Meters(() => Target.Current?.InnerWorld is { } iw ? WorldMeters(iw) : Array.Empty<Meter>(), columns: 3, emptyText: "");
 
-        page.Section("Its lands", "Each land's qi against what it can reach. Below, the game's own account of every land.")
+        page.Section("Its lands", "Each land's qi against what it can reach.")
             .Meters(() => Target.Current?.InnerWorld is { } iw
                 ? iw.Lands.Select(l => new Meter(l.Name, l.Qi, Math.Max(1, InnerWorld.QiCap(iw, l)), $"{l.Qi:0} / {InnerWorld.QiCap(iw, l):0}")).ToList()
                 : Array.Empty<Meter>(), columns: 3, emptyText: "No lands.")
-            .Text(() => Target.Current?.InnerWorld is { } iw ? Lands(iw) : "");
+            .Toggle("Each land in full", "The game's own account of every land: its phases, plants and herds, people, wards and vein.",
+                () => showLands, on => showLands = on)
+            .Text(() => showLands && Target.Current?.InnerWorld is { } iw ? Lands(iw) : "");
 
         page.Section(() => Target.IsPlayer ? "Shape it" : $"Shape it, for {Target.Who}",
                 "Done at once. A world grows on its own each year from what these leave it.").RequiresJourney()
@@ -193,6 +195,9 @@ internal sealed class InnerWorldPage : IPage
             new("People", InnerWorld.People(iw), Math.Max(1, iw.Lands.Sum(l => InnerWorld.PeopleCap(iw, l))), $"{InnerWorld.People(iw):N0}"),
         };
     }
+
+    /// <summary>The full land accounts are long (a paragraph per land), so they show only on request.</summary>
+    private static bool showLands;
 
     private static string Lands(InnerWorldState iw)
     {

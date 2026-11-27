@@ -18,7 +18,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Deterministic>true</Deterministic>
-    <MeridianVersion>0.1.0</MeridianVersion>
+    <MeridianVersion>0.2.0</MeridianVersion>
     <Version>$(MeridianVersion)</Version>
   </PropertyGroup>
 
