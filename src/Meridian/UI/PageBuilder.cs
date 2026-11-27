@@ -262,7 +262,11 @@ public sealed class SectionBuilder
         rows.AddChild(grid);
         rows.AddChild(empty);
 
-        var cells = new List<(Control Cell, Label Name, Label Value, ProgressBar Bar)>();
+        // A name and value that fit on one line share it; a long pair ("Qi Refinement" with
+        // "Peak Deity Transformation") puts the value on its own line, so neither is cut off and the
+        // grid never grows wider than the page.
+        const int OneLine = 30;
+        var cells = new List<(Control Cell, Label Name, Label Value, Label Below, ProgressBar Bar)>();
         page.Refreshers.Add(() =>
         {
             IReadOnlyList<Meter> list = items();
@@ -274,13 +278,16 @@ public sealed class SectionBuilder
                 name.AddThemeFontSizeOverride("font_size", 15);
                 var value = new Label { ThemeTypeVariation = Styles.Value, HorizontalAlignment = HorizontalAlignment.Right };
                 value.AddThemeFontSizeOverride("font_size", 15);
+                var below = new Label { ThemeTypeVariation = Styles.Value, ClipText = true, Visible = false };
+                below.AddThemeFontSizeOverride("font_size", 15);
                 var bar = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(0, 10), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                 var cell = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                 cell.AddThemeConstantOverride("separation", 2);
                 cell.AddChild(HBox(8, name, value));
+                cell.AddChild(below);
                 cell.AddChild(bar);
                 grid.AddChild(cell);
-                cells.Add((cell, name, value, bar));
+                cells.Add((cell, name, value, below, bar));
             }
             for (int i = 0; i < cells.Count; i++)
             {
@@ -288,8 +295,13 @@ public sealed class SectionBuilder
                 if (i >= list.Count)
                     continue;
                 Meter m = list[i];
+                string text = m.Text ?? m.Value.ToString("0");
+                bool split = m.Label.Length + text.Length > OneLine;
                 cells[i].Name.Text = m.Label;
-                cells[i].Value.Text = m.Text ?? m.Value.ToString("0");
+                cells[i].Value.Text = split ? "" : text;
+                cells[i].Value.Visible = !split;
+                cells[i].Below.Text = split ? text : "";
+                cells[i].Below.Visible = split;
                 cells[i].Bar.MaxValue = m.Max;
                 cells[i].Bar.Value = m.Value;
             }
