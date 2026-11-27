@@ -35,12 +35,19 @@ $version = ($props.Project.PropertyGroup | Where-Object { $_.MeridianVersion } |
 if (-not $version) { throw "MeridianVersion not found in Directory.Build.props" }
 $tag = "v$version"
 
-# Refuse before building if the tag is already a release (or a draft of one).
-& gh release view $tag --repo $Repo *> $null
-if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists on $Repo. Bump MeridianVersion in Directory.Build.props." }
+# Runs gh only to read its exit code. Windows PowerShell turns a native command's stderr ("release not
+# found") into an error record, which $ErrorActionPreference = "Stop" would make fatal: relax it here.
+function Test-Gh([string[]]$arguments) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try { & gh @arguments 2>&1 | Out-Null } finally { $ErrorActionPreference = $previous }
+    return $LASTEXITCODE -eq 0
+}
+
+# Refuse before building if the tag is already a release (or a draft of one)...
+if (Test-Gh @("release", "view", $tag, "--repo", $Repo)) { throw "Release $tag already exists on $Repo. Bump MeridianVersion in Directory.Build.props." }
 # ...or a plain tag without a release.
-& gh api "repos/$Repo/git/ref/tags/$tag" *> $null
-if ($LASTEXITCODE -eq 0) { throw "Tag $tag already exists on $Repo. Bump MeridianVersion in Directory.Build.props." }
+if (Test-Gh @("api", "repos/$Repo/git/ref/tags/$tag")) { throw "Tag $tag already exists on $Repo. Bump MeridianVersion in Directory.Build.props." }
 
 $packageArgs = @{}
 if ($GameDir) { $packageArgs.GameDir = $GameDir }
@@ -57,6 +64,9 @@ $ghArgs = @("release", "create", $tag, $zip, $example,
 if ($Draft) { $ghArgs += "--draft" }
 
 Write-Host "gh $($ghArgs -join ' ')"
+$ErrorActionPreference = "Continue" # gh writes progress to stderr; judge it by its exit code
 & gh @ghArgs
-if ($LASTEXITCODE -ne 0) { throw "gh release create failed ($LASTEXITCODE)" }
+$exit = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+if ($exit -ne 0) { throw "gh release create failed ($exit)" }
 Write-Host ("{0} {1} on {2}" -f ($(if ($Draft) { "Drafted" } else { "Published" })), $tag, $Repo)
