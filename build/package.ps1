@@ -39,6 +39,20 @@ function Invoke-Dotnet([string[]]$arguments) {
     if ($LASTEXITCODE -ne 0) { throw "dotnet $($arguments -join ' ') failed ($LASTEXITCODE)" }
 }
 
+# Zips a folder (including the folder itself) with standard "/" entry paths; Windows PowerShell's
+# Compress-Archive writes "\", which Linux and some unzip tools read as part of the file name.
+function New-Zip([string]$folder, [string]$zipPath) {
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $base = Split-Path -Parent $folder
+    $zip = [IO.Compression.ZipFile]::Open($zipPath, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        Get-ChildItem -Recurse -File $folder | ForEach-Object {
+            $name = $_.FullName.Substring($base.Length + 1).Replace([IO.Path]::DirectorySeparatorChar, '/')
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $name, [IO.Compression.CompressionLevel]::Optimal)
+        }
+    } finally { $zip.Dispose() }
+}
+
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 if (Test-Path $staging) { Remove-Item -Recurse -Force $staging }
 New-Item -ItemType Directory -Force (Join-Path $payload "mods/meridian.heavendefier") | Out-Null
@@ -62,6 +76,17 @@ $modOut = Join-Path $staging "heavendefier"
 Invoke-Dotnet (@("build", (Join-Path $root "mods/HeavenDefier/HeavenDefier.csproj"), "-o", $modOut) + $common)
 Copy-Item (Join-Path $modOut "HeavenDefier.dll"), (Join-Path $root "mods/HeavenDefier/manifest.json") (Join-Path $payload "mods/meridian.heavendefier")
 
+# 4. The Example mod, as its own zip: install it with the Manager (Mods > Install from .zip) to test mod support.
+$exampleOut = Join-Path $staging "example"
+$exampleDir = Join-Path $staging "example-zip/meridian.example"
+Invoke-Dotnet (@("build", (Join-Path $root "examples/Meridian.Example/Meridian.Example.csproj"), "-o", $exampleOut) + $common)
+New-Item -ItemType Directory -Force $exampleDir | Out-Null
+Copy-Item (Join-Path $exampleOut "Meridian.Example.dll"), (Join-Path $root "examples/Meridian.Example/manifest.json") $exampleDir
+$exampleZip = Join-Path $root "artifacts/meridian.example-$version.zip"
+if (Test-Path $exampleZip) { Remove-Item -Force $exampleZip }
+New-Zip $exampleDir $exampleZip
+Write-Host "Example mod: $exampleZip"
+
 Remove-Item -Recurse -Force $staging
 # The patcher is linked into the Manager; its own runtime file is not needed beside the single exe.
 Get-ChildItem $out -Filter "*.runtimeconfig.json" | Remove-Item -Force
@@ -70,5 +95,5 @@ Get-ChildItem -Recurse $payload | ForEach-Object { Write-Host ("  payload/" + $_
 # The file to share: Meridian-<version>.zip, holding the Meridian-<version> folder.
 $zip = Join-Path $root "artifacts/Meridian-$version.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
-Compress-Archive -Path $out -DestinationPath $zip
+New-Zip $out $zip
 Write-Host ("Done: {0} ({1:N1} MB)" -f $zip, ((Get-Item $zip).Length / 1MB))

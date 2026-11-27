@@ -1,9 +1,9 @@
 {
   "id": "meridian.example",
-  "name": "Meridian Example",
+  "name": "Example Mod",
   "version": "0.1.0",
   "author": "Meridian",
-  "description": "Proves Meridian works: patches the save method and opens a separate window with live player info.",
+  "description": "A test of mod support: adds an Example page, a Ctrl+Shift+H hotkey, and a chronicle line each time you save.",
   "assembly": "Meridian.Example.dll",
   "meridian": "0.1.0"
 }
