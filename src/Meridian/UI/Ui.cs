@@ -28,7 +28,7 @@ public static class Ui
 
     public static IReadOnlyList<PageSpec> Pages => pages;
 
-    /// <summary>Hotkey that shows/hides the window (F8 by default).</summary>
+    /// <summary>Hotkey that shows/hides the window (Home by default: the game uses F1-F12 and most letters).</summary>
     public static Hotkey? ToggleHotkey { get; private set; }
 
     public static bool IsOpen => panel?.IsOpen ?? false;
@@ -58,7 +58,7 @@ public static class Ui
     /// <summary>Called by the loader before mods load: registers Meridian's own hotkey.</summary>
     internal static void Init()
     {
-        ToggleHotkey = Hotkeys.Register("meridian.toggle", "Show / hide the Meridian window", new KeyCombo(Key.F8), Toggle, MeridianGroup);
+        ToggleHotkey = Hotkeys.Register("meridian.toggle", "Show / hide the Meridian window", new KeyCombo(Key.Home), Toggle, MeridianGroup);
     }
 
     /// <summary>Called once the game is ready: builds the window.</summary>

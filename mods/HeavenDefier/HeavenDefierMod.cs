@@ -58,10 +58,14 @@ public sealed class HeavenDefierMod : Mod
                 $"Always masterpiece {(Settings.AlwaysMasterpiece ? "off" : "on")}"), Group);
     }
 
+    /// <summary>Runs an action on the player's character, then redraws the game so it shows at once.</summary>
     internal static void WithPlayer(Action<Character> action)
     {
         if (Game.Player is { } player)
+        {
             action(player);
+            Game.RefreshScreen();
+        }
         else
             Ui.Toast("Load a journey first.", ToastKind.Warning);
     }

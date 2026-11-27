@@ -1,6 +1,9 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using Cultivation.Sim.Characters;
 using Cultivation.Sim.Worlds;
 using Godot;
+using HarmonyLib;
 using SandboxCultivation;
 
 namespace Meridian;
@@ -22,6 +25,46 @@ public static class Game
 
     /// <summary>The game's root node (SandboxCultivation.Main).</summary>
     public static Node? Root => SandboxCultivation.Main.Instance;
+
+    private static bool refreshQueued;
+    private static bool refreshBroken;
+    private static FieldInfo? screenField;
+
+    /// <summary>
+    /// Redraws the game's main screen so changes made by mods show at once (the game itself only
+    /// redraws after its own actions). Cheap to call often: calls in one frame are merged.
+    /// Meridian's page controls call this automatically after every change.
+    /// </summary>
+    public static void RefreshScreen()
+    {
+        if (refreshQueued || refreshBroken || !IsReady)
+            return;
+        refreshQueued = true;
+        Callable.From(() =>
+        {
+            refreshQueued = false;
+            try
+            {
+                RefreshCore();
+            }
+            catch (Exception e)
+            {
+                refreshBroken = true; // don't retry every frame; changes still apply, they just show later
+                Log.Warn($"Could not refresh the game screen (changes will show after the game's next update): {e.Message}");
+            }
+        }).CallDeferred();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void RefreshCore()
+    {
+        if (World == null || Root == null)
+            return;
+        screenField ??= AccessTools.Field(typeof(SandboxCultivation.Main), "currentScreen")
+            ?? throw new MissingFieldException("Main.currentScreen");
+        if (screenField.GetValue(Root) is SandboxCultivation.Ui.GameScreen screen)
+            screen.Refresh();
+    }
 
     internal static void CaptureVersion()
     {

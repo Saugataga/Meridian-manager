@@ -16,64 +16,45 @@ internal static class BuiltinPages
         registered = true;
 
         Ui.AddPage("meridian.mods", "Mods", Ui.MeridianGroup, BuildMods,
-            "Everything Meridian found in Meridian/mods. Turning a mod on or off takes effect the next time you start the game.");
+            "What Meridian found in Meridian/mods. Turning a mod on or off takes effect the next time you start the game.");
         Ui.AddPage("meridian.hotkeys", "Hotkeys", Ui.MeridianGroup, BuildHotkeys,
-            "Click a key to change it, then press the new key. Esc cancels, Backspace clears.");
+            "Click a key, then press the new one. Esc cancels, Backspace clears. The game already uses F1-F12, Enter, Esc, the number keys and most letters.");
         Ui.AddPage("meridian.settings", "Settings", Ui.MeridianGroup, BuildSettings);
     }
 
     private static void BuildMods(PageBuilder page)
     {
         IReadOnlyList<ModInfo> mods = ModLoader.Mods;
-        int loaded = mods.Count(m => m.State == ModState.Loaded);
-        SectionBuilder section = page.Section("Installed mods",
+        int running = mods.Count(m => m.State == ModState.Loaded);
+        SectionBuilder section = page.Section("Installed",
             mods.Count == 0
                 ? "No mods installed. Put a mod's folder inside Meridian/mods and restart the game."
-                : $"{loaded} of {mods.Count} running." + (ModLoader.SafeMode ? " Safe mode is on: no mods were loaded." : ""));
+                : $"{running} of {mods.Count} running." + (ModLoader.SafeMode ? " Safe mode is on: no mods were loaded." : ""));
 
         foreach (ModInfo mod in mods)
         {
             ModManifest m = mod.Manifest;
-            string byline = string.IsNullOrEmpty(m.Author) ? $"v{m.Version}" : $"v{m.Version}  ·  by {m.Author}";
-            string description = string.IsNullOrEmpty(m.Description) ? byline : $"{m.Description}\n{byline}";
-            if (mod.Problem != null && mod.State != ModState.Disabled)
-                description += $"\n{(mod.State == ModState.Failed ? "Failed" : "Not loaded")}: {mod.Problem}";
+            var lines = new List<string>();
+            if (!string.IsNullOrEmpty(m.Description))
+                lines.Add(m.Description);
+            lines.Add($"{StateText(mod)}  ·  version {m.Version}" + (string.IsNullOrEmpty(m.Author) ? "" : $"  ·  by {m.Author}"));
 
-            var status = new Label { Text = StateText(mod), ThemeTypeVariation = Styles.Caption };
-            status.AddThemeColorOverride("font_color", StateColor(mod));
-            var chip = new PanelContainer { ThemeTypeVariation = Styles.Chip, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
-            chip.AddChild(status);
-
-            var toggle = new CheckButton
-            {
-                ButtonPressed = ModLoader.IsEnabled(m.Id),
-                FocusMode = Control.FocusModeEnum.None,
-                MouseDefaultCursorShape = Control.CursorShape.PointingHand,
-                TooltipText = "Turn this mod on or off (applies after a restart)",
-            };
-            toggle.Toggled += on =>
-            {
-                ModLoader.SetEnabled(m.Id, on);
-                Ui.Toast($"{m.Name} will be {(on ? "on" : "off")} after you restart the game.", ToastKind.Warning);
-            };
-            section.Row(m.Name, description, SectionBuilder.HBox(16, chip, toggle));
+            section.Toggle(m.Name, string.Join("\n", lines),
+                () => ModLoader.IsEnabled(m.Id),
+                on =>
+                {
+                    ModLoader.SetEnabled(m.Id, on);
+                    Ui.Toast($"{m.Name} will be {(on ? "on" : "off")} after you restart the game.", ToastKind.Warning);
+                });
         }
     }
 
     private static string StateText(ModInfo mod) => mod.State switch
     {
         ModState.Loaded => "Running",
-        ModState.Failed => "Failed",
         ModState.Disabled => "Off",
-        _ => "Not loaded",
-    };
-
-    private static Color StateColor(ModInfo mod) => mod.State switch
-    {
-        ModState.Loaded => UiColors.Jade,
-        ModState.Failed => UiColors.Blood,
-        ModState.Disabled => UiColors.Dim,
-        _ => UiColors.Gold,
+        ModState.Failed => $"Failed: {mod.Problem}",
+        _ => $"Not loaded: {mod.Problem}",
     };
 
     private static void BuildHotkeys(PageBuilder page)
@@ -83,18 +64,18 @@ internal static class BuiltinPages
             SectionBuilder section = page.Section(group.Key);
             foreach (Hotkey hotkey in group)
             {
-                var keyButton = SectionBuilder.MakeButton("", primary: false);
-                keyButton.ThemeTypeVariation = Styles.KeyButton;
-                keyButton.CustomMinimumSize = new Vector2(120, 0);
+                Button keyButton = SectionBuilder.MakeButton("");
+                keyButton.ThemeTypeVariation = Styles.KeyField;
+                keyButton.CustomMinimumSize = new Vector2(150, 0);
+                Button reset = SectionBuilder.MakeButton("Reset");
+                reset.TooltipText = $"Back to {hotkey.Default}";
                 void ShowCombo() => ShowKey(keyButton, hotkey.Combo);
                 ShowCombo();
-                var reset = SectionBuilder.MakeButton("Reset", primary: false);
-                reset.TooltipText = $"Back to {hotkey.Default}";
 
                 keyButton.Pressed += () =>
                 {
-                    keyButton.Text = "Press a key…";
-                    keyButton.RemoveThemeColorOverride("font_color");
+                    keyButton.Text = "press a key…";
+                    keyButton.AddThemeColorOverride("font_color", UiColors.Parchment);
                     Ui.CaptureKey(combo =>
                     {
                         if (combo is KeyCombo chosen)
@@ -114,18 +95,18 @@ internal static class BuiltinPages
                     Hotkeys.Rebind(hotkey, hotkey.Default);
                     ShowCombo();
                 };
-                section.Row(hotkey.Label, "", SectionBuilder.HBox(8, keyButton, reset));
+                section.Row(hotkey.Label, "", SectionBuilder.HBox(6, keyButton, reset));
             }
         }
     }
 
-    /// <summary>Bound keys read in gold; "Unbound" is dimmed so it doesn't look like a key.</summary>
+    /// <summary>A bound key reads in gold; "unbound" is dimmed so it isn't mistaken for a key.</summary>
     private static void ShowKey(Button button, KeyCombo combo)
     {
-        button.Text = combo.ToString();
+        button.Text = combo.IsNone ? "unbound" : combo.ToString();
         if (combo.IsNone)
         {
-            button.AddThemeColorOverride("font_color", UiColors.Faint);
+            button.AddThemeColorOverride("font_color", UiColors.Disabled);
             button.AddThemeColorOverride("font_hover_color", UiColors.Dim);
         }
         else
@@ -138,7 +119,7 @@ internal static class BuiltinPages
     private static void BuildSettings(PageBuilder page)
     {
         page.Section("Window")
-            .Toggle("Open when the game starts", "Show this window as soon as the game reaches its main menu.",
+            .Toggle("Open with the game", "Show this window as soon as the game reaches its main menu.",
                 () => MeridianSettings.Current.OpenPanelOnStart,
                 on =>
                 {
@@ -146,15 +127,16 @@ internal static class BuiltinPages
                     MeridianSettings.Save();
                 });
 
-        page.Section("Folders", "Meridian keeps everything in one folder next to the game.")
-            .Button("Mods", "Install a mod by putting its folder here, then restart the game.", "Open folder", () => OpenFolder(MeridianPaths.ModsDir))
-            .Button("Logs", "meridian.log has this run; meridian.prev.log has the one before. Attach them to bug reports.", "Open folder", () => OpenFolder(MeridianPaths.LogsDir))
-            .Button("Settings", "Each mod's settings are a JSON file here.", "Open folder", () => OpenFolder(MeridianPaths.ConfigDir));
+        page.Section("Folders", "Meridian keeps everything in one folder beside the game.")
+            .Button("Mods", "To install a mod, put its folder here and restart the game.", "Open", () => OpenFolder(MeridianPaths.ModsDir))
+            .Button("Logs", "meridian.log is this run, meridian.prev.log the one before. Attach both to bug reports.", "Open", () => OpenFolder(MeridianPaths.LogsDir))
+            .Button("Settings", "Each mod's settings, one JSON file per mod.", "Open", () => OpenFolder(MeridianPaths.ConfigDir));
 
         page.Section("About")
             .Text(() => $"Meridian {MeridianInfo.VersionText} on Ascension Sandbox {Game.Version}. " +
                         $"{ModLoader.Mods.Count(m => m.State == ModState.Loaded)} mod(s) running." +
-                        (ModLoader.SafeMode ? " Safe mode is on." : ""));
+                        (ModLoader.SafeMode ? " Safe mode is on." : "") +
+                        (MeridianTheme.Native ? "" : " The game's UI theme was unavailable, so a plain one is in use."));
     }
 
     private static void OpenFolder(string path)
