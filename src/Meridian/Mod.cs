@@ -1,4 +1,5 @@
 using HarmonyLib;
+using Meridian.Config;
 
 namespace Meridian;
 
@@ -6,15 +7,22 @@ namespace Meridian;
 /// Base class for every Meridian mod. Put exactly one subclass in your mod's assembly.
 ///
 /// Lifecycle:
-///   <see cref="OnLoad"/>      - right at game start, before any game code runs. Apply Harmony patches
-///                               here. Godot's scene tree does not exist yet: no nodes, no windows.
+///   <see cref="OnLoad"/>      - right at game start, before any game code runs. Apply Harmony patches,
+///                               register UI pages (<see cref="UI.Ui.AddPage"/>) and hotkeys here.
+///                               Godot's scene tree does not exist yet: no nodes, no windows.
 ///   <see cref="OnGameReady"/> - once the game's main screen is ready (main thread). Safe for
-///                               anything Godot: windows, nodes, timers.
+///                               anything Godot.
 ///
 /// An exception in either one disables only this mod (its patches are removed) and is logged.
+///
+/// Note: mods are plain .NET assemblies, not Godot projects, so do not subclass Godot nodes to
+/// override _Process/_Input (those overrides need Godot's source generators). Use
+/// <see cref="Events.Frame"/>, signals and <see cref="Hotkeys"/> instead.
 /// </summary>
 public abstract class Mod
 {
+    private object? config;
+
     /// <summary>This mod's manifest.json.</summary>
     public ModManifest Manifest { get; internal set; } = null!;
 
@@ -26,6 +34,28 @@ public abstract class Mod
 
     /// <summary>This mod's folder (Meridian/mods/&lt;folder&gt;).</summary>
     public string Directory { get; internal set; } = "";
+
+    /// <summary>Where <see cref="Config{T}"/> lives: Meridian/config/&lt;mod id&gt;.json.</summary>
+    public string ConfigPath => Path.Combine(MeridianPaths.ConfigDir, Manifest.Id + ".json");
+
+    /// <summary>
+    /// This mod's settings object, loaded on first use (defaults if the file is missing) and cached.
+    /// Change its properties, then call <see cref="SaveConfig"/>.
+    /// </summary>
+    public T Config<T>() where T : class, new()
+    {
+        if (config is T typed)
+            return typed;
+        typed = JsonFile.Load<T>(ConfigPath);
+        config = typed;
+        return typed;
+    }
+
+    public void SaveConfig()
+    {
+        if (config != null)
+            JsonFile.Save(ConfigPath, config);
+    }
 
     public virtual void OnLoad() { }
 

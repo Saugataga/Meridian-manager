@@ -1,3 +1,4 @@
+using Godot;
 using HarmonyLib;
 
 namespace Meridian.Loader;
@@ -7,17 +8,33 @@ internal static class GameHooks
 {
     public const string HarmonyId = "meridian.core";
 
+    private static object? lastWorld;
+    private static object? lastPlayer;
+
     public static void Install()
     {
         var harmony = new Harmony(HarmonyId);
-        var ready = AccessTools.Method("SandboxCultivation.Main:_Ready");
-        if (ready == null)
+        Hook(harmony, "SandboxCultivation.Main:_Ready", nameof(MainReadyPostfix), "GameReady will not fire");
+        Hook(harmony, "SandboxCultivation.GameSession:Save", nameof(SavePostfix), "Events.Saved will not fire");
+    }
+
+    private static void Hook(Harmony harmony, string target, string postfix, string consequence)
+    {
+        try
         {
-            Log.Error("Hook target SandboxCultivation.Main._Ready not found: GameReady will not fire. Meridian needs an update for this game version.");
-            return;
+            var method = AccessTools.Method(target);
+            if (method == null)
+            {
+                Log.Error($"Hook target {target} not found: {consequence}. Meridian needs an update for this game version.");
+                return;
+            }
+            harmony.Patch(method, postfix: new HarmonyMethod(typeof(GameHooks), postfix));
+            Log.Info($"Hooked {target}");
         }
-        harmony.Patch(ready, postfix: new HarmonyMethod(typeof(GameHooks), nameof(MainReadyPostfix)));
-        Log.Info("Hooked SandboxCultivation.Main._Ready");
+        catch (Exception e)
+        {
+            Log.Error($"Could not hook {target}: {consequence}.", e);
+        }
     }
 
     private static void MainReadyPostfix()
@@ -27,6 +44,30 @@ internal static class GameHooks
         Game.IsReady = true;
         Game.CaptureVersion();
         Log.Info($"Game ready: Ascension Sandbox {Game.Version}");
+
+        SceneTree tree = Game.Root!.GetTree();
+        tree.ProcessFrame += OnFrame;
+
+        UI.Ui.Start();
         ModLoader.GameReady();
+    }
+
+    private static void SavePostfix() => Events.RaiseSaved();
+
+    private static void OnFrame()
+    {
+        Hotkeys.Poll();
+
+        object? world = Game.World;
+        object? player = Game.Player;
+        if (!ReferenceEquals(world, lastWorld) || !ReferenceEquals(player, lastPlayer))
+        {
+            lastWorld = world;
+            lastPlayer = player;
+            Events.RaiseJourneyChanged();
+        }
+
+        Events.RaiseFrame();
+        UI.Ui.Frame();
     }
 }

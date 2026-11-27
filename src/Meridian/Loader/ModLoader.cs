@@ -1,10 +1,11 @@
 using System.Reflection;
 using System.Runtime.Loader;
 using HarmonyLib;
+using Meridian.Config;
 
 namespace Meridian.Loader;
 
-public enum ModState { Loaded, Failed, Skipped }
+public enum ModState { Loaded, Failed, Skipped, Disabled }
 
 /// <summary>A discovered mod and what happened to it.</summary>
 public sealed class ModInfo
@@ -39,6 +40,7 @@ public static class ModLoader
             || Environment.GetCommandLineArgs().Contains("--meridian-safe");
 
         GameHooks.Install();
+        UI.Ui.Init();
 
         if (SafeMode)
         {
@@ -98,8 +100,14 @@ public static class ModLoader
     {
         var byId = found.ToDictionary(m => m.Manifest.Id, StringComparer.OrdinalIgnoreCase);
 
+        var disabled = new HashSet<string>(MeridianSettings.Current.DisabledMods, StringComparer.OrdinalIgnoreCase);
         foreach (ModInfo mod in found)
         {
+            if (disabled.Contains(mod.Manifest.Id))
+            {
+                mod.Problem = "turned off";
+                continue;
+            }
             if (!Versions.AtLeast(MeridianInfo.VersionText, mod.Manifest.MinMeridianVersion))
                 mod.Problem = $"needs Meridian {mod.Manifest.MinMeridianVersion} or newer (you have {MeridianInfo.VersionText})";
 
@@ -154,6 +162,12 @@ public static class ModLoader
 
         foreach (ModInfo mod in found.Where(m => m.Problem != null))
         {
+            if (disabled.Contains(mod.Manifest.Id))
+            {
+                mod.State = ModState.Disabled;
+                Log.Info($"{mod.Manifest} is turned off");
+                continue;
+            }
             mod.State = ModState.Skipped;
             Log.Warn($"Skipping {mod.Manifest}: {mod.Problem}");
         }
@@ -214,6 +228,19 @@ public static class ModLoader
 
         Guard(mod, "OnLoad", () => mod.Instance!.OnLoad());
     }
+
+    /// <summary>Turns a mod on or off for the next start.</summary>
+    public static void SetEnabled(string modId, bool enabled)
+    {
+        List<string> list = MeridianSettings.Current.DisabledMods;
+        list.RemoveAll(id => id.Equals(modId, StringComparison.OrdinalIgnoreCase));
+        if (!enabled)
+            list.Add(modId);
+        MeridianSettings.Save();
+    }
+
+    public static bool IsEnabled(string modId) =>
+        !MeridianSettings.Current.DisabledMods.Contains(modId, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Runs mod code; on failure, removes the mod's patches and marks it failed.</summary>
     private static void Guard(ModInfo mod, string phase, Action action)

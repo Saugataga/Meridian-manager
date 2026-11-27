@@ -1,0 +1,27 @@
+<Project>
+  <!--
+    Shared build setup for Meridian mods. In a mod's .csproj:
+
+      <PropertyGroup>
+        <TargetFramework>net8.0</TargetFramework>
+        <ModId>author.mymod</ModId>
+      </PropertyGroup>
+      <Import Project="path\to\Mod.targets" />
+
+    Builds against the game and Meridian (neither is copied into the mod) and, when GameDir is
+    set, deploys to <game>/Meridian/mods/<ModId>. Pass -p:DeployToGame=false to skip deploying.
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)GameReferences.targets" />
+
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src\Meridian\Meridian.csproj" Private="false" />
+    <PackageReference Include="Lib.Harmony" Version="2.3.6" ExcludeAssets="runtime" />
+    <None Include="manifest.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="DeployModToGame" AfterTargets="Build" Condition="'$(MeridianInstallDir)' != '' And '$(DeployToGame)' != 'false'">
+    <Error Condition="'$(ModId)' == ''" Text="Set ModId in the mod's .csproj." />
+    <Copy SourceFiles="$(OutDir)$(AssemblyName).dll;$(OutDir)$(AssemblyName).pdb;$(OutDir)manifest.json" DestinationFolder="$(MeridianInstallDir)\mods\$(ModId)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="$(ModId) deployed to $(MeridianInstallDir)\mods\$(ModId)" />
+  </Target>
+</Project>

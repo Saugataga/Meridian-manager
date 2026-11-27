@@ -23,6 +23,7 @@ public static class Bootstrap
             MeridianPaths.Init(typeof(Bootstrap).Assembly.Location);
             Log.Init();
             Log.Info($"Meridian {MeridianInfo.Version} starting ({RuntimeInformationText()})");
+            Config.MeridianSettings.Load();
             InstallResolver();
             Run();
         }

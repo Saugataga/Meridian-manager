@@ -1,0 +1,68 @@
+using Cultivation.Sim.Characters;
+using HeavenDefier.Features;
+using Meridian;
+using Meridian.UI;
+
+namespace HeavenDefier;
+
+public sealed class HeavenDefierMod : Mod
+{
+    public const string Group = "Heaven Defier";
+
+    internal static HeavenDefierMod Instance { get; private set; } = null!;
+    internal static Settings Settings { get; private set; } = new();
+
+    public override void OnLoad()
+    {
+        Instance = this;
+        Settings = Config<Settings>();
+
+        DaoFeature.Install(Harmony);
+        TemperingFeature.Install(Harmony);
+        CraftingFeature.Install(Harmony);
+
+        Pages.Register();
+        RegisterHotkeys();
+
+        Log.Info("Heaven Defier ready");
+    }
+
+    /// <summary>Every cheat affects only the player's own character, never NPCs.</summary>
+    internal static bool IsPlayer(Character? c) => c != null && ReferenceEquals(c, Game.Player);
+
+    internal static void Save() => Instance.SaveConfig();
+
+    /// <summary>Changes a setting, saves it, and confirms in the status bar.</summary>
+    internal static void Set(Action change, string message)
+    {
+        change();
+        Save();
+        Ui.Toast(message, ToastKind.Success);
+    }
+
+    private static void RegisterHotkeys()
+    {
+        // Unbound by default: players pick their own keys on the Hotkeys page.
+        Hotkeys.Register("meridian.heavendefier.max-daos", "Master every Dao", KeyCombo.None, () => WithPlayer(p =>
+        {
+            int n = DaoFeature.MasterAll(p);
+            Ui.Toast(n == 0 ? "Every Dao is already mastered." : $"Mastered {n} Dao(s).", ToastKind.Success);
+        }), Group);
+
+        Hotkeys.Register("meridian.heavendefier.perfect-tempering", "Turn perfect tempering on / off", KeyCombo.None, () =>
+            Set(() => Settings.PerfectTempering = !Settings.PerfectTempering,
+                $"Perfect tempering {(Settings.PerfectTempering ? "off" : "on")}"), Group);
+
+        Hotkeys.Register("meridian.heavendefier.masterpiece", "Turn always masterpiece on / off", KeyCombo.None, () =>
+            Set(() => Settings.AlwaysMasterpiece = !Settings.AlwaysMasterpiece,
+                $"Always masterpiece {(Settings.AlwaysMasterpiece ? "off" : "on")}"), Group);
+    }
+
+    internal static void WithPlayer(Action<Character> action)
+    {
+        if (Game.Player is { } player)
+            action(player);
+        else
+            Ui.Toast("Load a journey first.", ToastKind.Warning);
+    }
+}

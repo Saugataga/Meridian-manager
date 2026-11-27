@@ -1,0 +1,88 @@
+using Godot;
+using Meridian.Config;
+
+namespace Meridian.UI;
+
+public enum ToastKind { Info, Success, Warning, Error }
+
+/// <summary>A page in the Meridian window, registered with <see cref="Ui.AddPage"/>.</summary>
+public sealed class PageSpec
+{
+    public required string Id { get; init; }
+    public required string Title { get; init; }
+    public required string Group { get; init; }
+    public string? Subtitle { get; init; }
+    public required Action<PageBuilder> Build { get; init; }
+}
+
+/// <summary>
+/// The Meridian window: one native window shared by all mods. Each mod adds pages to it, grouped
+/// in the sidebar under the mod's name.
+/// </summary>
+public static class Ui
+{
+    public const string MeridianGroup = "Meridian";
+
+    private static readonly List<PageSpec> pages = new();
+    private static Panel? panel;
+
+    public static IReadOnlyList<PageSpec> Pages => pages;
+
+    /// <summary>Hotkey that shows/hides the window (F8 by default).</summary>
+    public static Hotkey? ToggleHotkey { get; private set; }
+
+    public static bool IsOpen => panel?.IsOpen ?? false;
+
+    /// <summary>
+    /// Adds a page. Call from OnLoad. <paramref name="build"/> runs the first time the page is shown.
+    /// Ids should start with your mod id, e.g. "author.mymod.settings".
+    /// </summary>
+    public static void AddPage(string id, string title, string group, Action<PageBuilder> build, string? subtitle = null)
+    {
+        if (pages.Any(p => p.Id == id))
+            throw new ArgumentException($"A page with id {id} already exists.");
+        pages.Add(new PageSpec { Id = id, Title = title, Group = group, Subtitle = subtitle, Build = build });
+    }
+
+    /// <summary>Shows a short message in the window's status bar.</summary>
+    public static void Toast(string message, ToastKind kind = ToastKind.Info)
+    {
+        Log.Info($"[toast] {message}");
+        panel?.Toast(message, kind);
+    }
+
+    public static void Open() => panel?.Open();
+    public static void Close() => panel?.Close();
+    public static void Toggle() => panel?.Toggle();
+
+    /// <summary>Called by the loader before mods load: registers Meridian's own hotkey.</summary>
+    internal static void Init()
+    {
+        ToggleHotkey = Hotkeys.Register("meridian.toggle", "Show / hide the Meridian window", new KeyCombo(Key.F8), Toggle, MeridianGroup);
+    }
+
+    /// <summary>Called once the game is ready: builds the window.</summary>
+    internal static void Start()
+    {
+        BuiltinPages.Register();
+        Callable.From(() =>
+        {
+            try
+            {
+                panel = new Panel(pages);
+                Game.Root!.GetTree().Root.AddChild(panel.Window);
+                if (MeridianSettings.Current.OpenPanelOnStart)
+                    panel.Open();
+                Log.Info($"Meridian window ready ({pages.Count} pages)");
+            }
+            catch (Exception e)
+            {
+                Log.Error("Could not create the Meridian window", e);
+            }
+        }).CallDeferred();
+    }
+
+    internal static void Frame() => panel?.Frame();
+
+    internal static void CaptureKey(Action<KeyCombo?> done) => panel?.CaptureKey(done);
+}
