@@ -12,6 +12,13 @@ public sealed class ManagerSettings
     /// <summary>"System" (follow the OS, live), "Light" or "Dark".</summary>
     public string Theme { get; set; } = "System";
 
+    /// <summary>Look for a newer Meridian (and mod updates) on GitHub when the Manager starts.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
+    /// <summary>When the last check ran and what it found, in words (shown on the Settings page).</summary>
+    public DateTime? LastUpdateCheck { get; set; }
+    public string? LastUpdateResult { get; set; }
+
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
 
     /// <summary>Overridable with --settings &lt;file&gt; (used for testing against a copy of the game).</summary>

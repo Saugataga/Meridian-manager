@@ -15,7 +15,8 @@ public sealed record ModInfo(
     string? Assembly,
     string? MinMeridian,
     string Directory,
-    string? Problem = null);
+    string? Problem = null,
+    string? Updates = null);
 
 /// <summary>Lists mods, turns them on and off (config/meridian.json DisabledMods), installs zips, removes folders.</summary>
 public static class ModStore
@@ -69,7 +70,8 @@ public static class ModStore
         if (string.IsNullOrWhiteSpace(id))
             throw new InvalidDataException("it has no \"id\"");
         string name = Get("name") is { Length: > 0 } n ? n : id;
-        return new ModInfo(id, name, Get("version") ?? "0.0.0", Get("author") ?? "", Get("description") ?? "", Get("assembly"), Get("meridian"), dir);
+        return new ModInfo(id, name, Get("version") ?? "0.0.0", Get("author") ?? "", Get("description") ?? "", Get("assembly"), Get("meridian"), dir,
+            Updates: Get("updates") is { Length: > 0 } u ? u.Trim() : null);
     }
 
     // ------------------------------------------------------------------ enable / disable
@@ -142,7 +144,7 @@ public static class ModStore
     /// Installs a mod zip. The zip must hold manifest.json at its top level or inside exactly one top folder.
     /// It is fully checked and extracted to a temporary folder before anything in mods/ changes.
     /// </summary>
-    public static ZipResult InstallZip(GameInstall game, string zipPath)
+    public static ZipResult InstallZip(GameInstall game, string zipPath, string? expectedId = null)
     {
         GameProcess.ThrowIfRunning(game);
         string name = Path.GetFileName(zipPath);
@@ -162,6 +164,8 @@ public static class ModStore
         {
             throw new InvalidOperationException($"{name} wasn't installed: its manifest.json can't be read ({e.Message}). Nothing changed.");
         }
+        if (expectedId != null && !manifest.Id.Equals(expectedId, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"{name} wasn't installed: it holds the mod \"{manifest.Id}\", not \"{expectedId}\". Nothing changed.");
         if (manifest.Id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || manifest.Id is "." or "..")
             throw new InvalidOperationException($"{name} wasn't installed: its id \"{manifest.Id}\" can't be a folder name. Nothing changed.");
 

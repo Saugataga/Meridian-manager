@@ -21,6 +21,7 @@ public partial class MainWindow : Window, IUiHost
         {
             MatchTitleBar();
             await Vm.RefreshAsync();
+            Vm.Updates.CheckOnStart();
             foreach (string action in App.Options.Invoke)
                 await InvokeAsync(action);
         };
@@ -80,6 +81,19 @@ public partial class MainWindow : Window, IUiHost
                 break;
             case "zip":
                 await Vm.ModsPage.InstallFromAsync(arg);
+                break;
+            case "update":
+                await Vm.Updates.CheckTask;
+                await Vm.Updates.RunUpdateAsync();
+                break;
+            case "whatsnew":
+                await Vm.Updates.CheckTask;
+                Vm.Updates.WhatsNew.Execute(null);
+                break;
+            case "modupdate":
+                await Vm.Updates.CheckTask;
+                if (Vm.ModsPage.Rows.FirstOrDefault(r => r.Info.Id == arg) is { } updatable)
+                    updatable.UpdateMod.Execute(null);
                 break;
         }
         await Task.Delay(1500); // let the command finish its refresh

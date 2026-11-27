@@ -35,6 +35,16 @@
     </Grid>
 
     <StackPanel Grid.Row="4" Spacing="14">
+      <!-- A newer Meridian: one plain line, its progress and its outcome in words. -->
+      <StackPanel Orientation="Horizontal" Spacing="18" IsVisible="{Binding Updates.ShowLine}">
+        <TextBlock Text="{Binding Updates.LineText}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="720"
+                   views:Tones.Tone="{Binding Updates.LineTone}" />
+        <Button Classes="link small" Content="{Binding Updates.UpdateText}" Command="{Binding Updates.Update}"
+                IsVisible="{Binding Updates.ShowUpdateButton}" VerticalAlignment="Center" />
+        <Button Classes="link small" Content="What's new" Command="{Binding Updates.WhatsNew}"
+                IsVisible="{Binding Updates.ShowWhatsNew}" VerticalAlignment="Center" />
+      </StackPanel>
+
       <StackPanel IsVisible="{Binding ShowSearched}" Spacing="8">
         <TextBlock Text="Searched" Classes="section" FontSize="14" />
         <ItemsControl ItemsSource="{Binding SearchedRows}">

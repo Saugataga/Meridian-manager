@@ -6,7 +6,7 @@
              x:DataType="vm:SettingsViewModel">
   <!-- Figma: v3 · 30 Settings. Label column on the left, controls on the right, spacing instead of rules. -->
   <ScrollViewer>
-    <Grid Margin="48,36,48,28" ColumnDefinitions="252,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+    <Grid Margin="48,36,48,28" ColumnDefinitions="252,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
       <TextBlock Grid.ColumnSpan="2" Classes="h1" Text="Settings" Margin="0,0,0,30" />
 
       <StackPanel Grid.Row="1" Spacing="4">
@@ -53,8 +53,24 @@
         </Grid>
       </StackPanel>
 
-      <TextBlock Grid.Row="4" Classes="section" Text="Folders" Margin="0,40,0,0" />
-      <StackPanel Grid.Row="4" Grid.Column="1" Margin="0,42,0,0" Orientation="Horizontal" Spacing="24">
+      <TextBlock Grid.Row="4" Classes="section" Text="Updates" Margin="0,40,0,0" />
+      <StackPanel Grid.Row="4" Grid.Column="1" Spacing="12" Margin="0,40,0,0">
+        <Grid ColumnDefinitions="48,*">
+          <ToggleButton Classes="switch" IsChecked="{Binding Updates.CheckForUpdates}" VerticalAlignment="Top" Margin="0,1,0,0" HorizontalAlignment="Left" />
+          <StackPanel Grid.Column="1" Spacing="3">
+            <TextBlock Text="Check for updates when the Manager starts" FontSize="15" />
+            <TextBlock Text="Asks GitHub for the newest Meridian and for updates to mods that name a repository. Nothing about you is sent."
+                       Classes="small muted" TextWrapping="Wrap" />
+          </StackPanel>
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="18" Margin="48,0,0,0">
+          <TextBlock Text="{Binding Updates.LastCheckText}" Classes="small muted" VerticalAlignment="Center" />
+          <Button Classes="link small" Content="Check now" Command="{Binding Updates.CheckNow}" VerticalAlignment="Center" />
+        </StackPanel>
+      </StackPanel>
+
+      <TextBlock Grid.Row="5" Classes="section" Text="Folders" Margin="0,40,0,0" />
+      <StackPanel Grid.Row="5" Grid.Column="1" Margin="0,42,0,0" Orientation="Horizontal" Spacing="24">
         <Button Classes="link" Content="Game" Command="{Binding OpenGame}" IsEnabled="{Binding HasGame}" />
         <Button Classes="link" Content="Meridian" Command="{Binding OpenMeridian}" IsEnabled="{Binding HasGame}" />
         <Button Classes="link" Content="Mods" Command="{Binding OpenMods}" IsEnabled="{Binding HasGame}" />
@@ -63,8 +79,8 @@
         <Button Classes="link" Content="Manager settings" Command="{Binding OpenManagerSettings}" />
       </StackPanel>
 
-      <TextBlock Grid.Row="5" Classes="section" Text="About" Margin="0,40,0,0" />
-      <StackPanel Grid.Row="5" Grid.Column="1" Spacing="6" Margin="0,40,0,0">
+      <TextBlock Grid.Row="6" Classes="section" Text="About" Margin="0,40,0,0" />
+      <StackPanel Grid.Row="6" Grid.Column="1" Spacing="6" Margin="0,40,0,0">
         <TextBlock FontSize="15">
           <Run Text="Meridian Manager" />
           <Run Text="{Binding ManagerVersion}" />

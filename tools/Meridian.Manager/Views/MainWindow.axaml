@@ -83,7 +83,9 @@
               BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
         <StackPanel Spacing="14">
           <TextBlock Text="{Binding Confirm.Title}" FontSize="22" FontWeight="Bold" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding Confirm.Message}" Classes="body muted" />
+          <ScrollViewer MaxHeight="380">
+            <TextBlock Text="{Binding Confirm.Message}" Classes="body muted" />
+          </ScrollViewer>
           <ItemsControl ItemsSource="{Binding Confirm.Choices}" Margin="0,10,0,0">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="22" /></ItemsPanelTemplate>

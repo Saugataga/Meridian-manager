@@ -14,11 +14,14 @@ namespace Meridian;
 ///   "description": "What it does.",
 ///   "assembly": "MyMod.dll",
 ///   "meridian": "0.1.0",
-///   "dependencies": [ { "id": "other.mod", "version": "1.2.0" } ]
+///   "dependencies": [ { "id": "other.mod", "version": "1.2.0" } ],
+///   "updates": "github:me/mymod"
 /// }
 /// </code>
 /// "assembly" is optional (content-only mods have none). "meridian" is the minimum Meridian version.
 /// A dependency's "version" is the minimum version; "optional": true only orders, it does not require.
+/// "updates" is optional and read only by Meridian Manager: it offers the latest GitHub release of that
+/// repository (its first .zip asset) when its tag is newer than "version". The loader ignores it.
 /// </summary>
 public sealed class ModManifest
 {
@@ -33,6 +36,9 @@ public sealed class ModManifest
     public string? MinMeridianVersion { get; set; }
 
     public List<ModDependency> Dependencies { get; set; } = new();
+
+    /// <summary>"github:owner/repo": where Meridian Manager looks for updates. Not used at runtime.</summary>
+    public string? Updates { get; set; }
 
     internal static readonly JsonSerializerOptions JsonOptions = new()
     {

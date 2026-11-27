@@ -55,6 +55,8 @@
                       <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
                         <TextBlock Text="{Binding SessionText}" views:Tones.Tone="{Binding SessionTone}" />
                         <Button Classes="link" Content="See log" Command="{Binding SeeLog}" IsVisible="{Binding ShowSeeLog}" />
+                        <Button Classes="link" Content="{Binding UpdateText}" Command="{Binding UpdateMod}" IsVisible="{Binding HasUpdate}" />
+                        <TextBlock Text="{Binding UpdateProgress}" Classes="muted" IsVisible="{Binding IsUpdating}" />
                       </StackPanel>
                     </Grid>
                   </Button>

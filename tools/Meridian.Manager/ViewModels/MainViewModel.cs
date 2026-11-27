@@ -56,10 +56,12 @@ public sealed class MainViewModel : ObservableObject
         Settings = settings;
         GameOverride = gameOverride;
         page = startPage;
+        AfterUpdate = App.Options.AfterUpdatePid != null;
         Home = new HomeViewModel(this);
         ModsPage = new ModsViewModel(this);
         Logs = new LogsViewModel(this);
         SettingsPage = new SettingsViewModel(this);
+        Updates = new UpdateViewModel(this);
 
         ShowPlay = new RelayCommand(() => Page = Page.Play);
         ShowMods = new RelayCommand(() => Page = Page.Mods);
@@ -79,6 +81,10 @@ public sealed class MainViewModel : ObservableObject
     public ModsViewModel ModsPage { get; }
     public LogsViewModel Logs { get; }
     public SettingsViewModel SettingsPage { get; }
+    public UpdateViewModel Updates { get; }
+
+    /// <summary>This start finishes an update (the Manager restarted itself).</summary>
+    public bool AfterUpdate { get; }
 
     public RelayCommand ShowPlay { get; }
     public RelayCommand ShowMods { get; }
@@ -314,5 +320,6 @@ public sealed class MainViewModel : ObservableObject
         Home.Update();
         ModsPage.Update();
         SettingsPage.Update();
+        Updates?.Refresh(); // null while the constructor runs
     }
 }

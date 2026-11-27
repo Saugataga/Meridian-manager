@@ -47,6 +47,9 @@ public sealed class HomeViewModel : ObservableObject
     public RelayCommand Browse { get; }
     public RelayCommand ChangeFolder { get; }
 
+    /// <summary>The one line about a newer Meridian, under the channel.</summary>
+    public UpdateViewModel Updates => main.Updates;
+
     private GameStatus S => main.Status;
     private InstallState State => S.State;
 

@@ -31,6 +31,8 @@ To remove everything, press **Uninstall** in the Manager: the game's original fi
 
 See [`examples/Meridian.Example`](examples/Meridian.Example): a complete small mod with a Harmony patch, its own page in the Meridian window, a hotkey and saved settings. A mod is a folder in `Meridian/mods` with a `manifest.json` and a .NET 8 DLL containing one class that derives from `Meridian.Mod`.
 
+To let players update your mod from the Manager, add `"updates": "github:you/your-repo"` to `manifest.json`. The Manager then checks that repository's latest release: when its tag (`v1.2.0`) is newer than the installed `"version"`, the mod's row offers **Update to 1.2.0**, which installs the release's first `.zip` asset (it must hold the same mod `id`).
+
 ## Building
 
 Needs the .NET 8 SDK (or newer) and a copy of the game to compile against (its DLLs are referenced from your install, never copied).
@@ -40,7 +42,10 @@ Needs the .NET 8 SDK (or newer) and a copy of the game to compile against (its D
 #   GamePath.user.props  ->  <Project><PropertyGroup><GameDir>C:\path\to\game</GameDir></PropertyGroup></Project>
 dotnet build
 pwsh build/package.ps1     # release zips in artifacts/
+pwsh build/release.ps1 -NotesFile notes.md [-Draft]   # package, then publish v<version> on GitHub (needs gh)
 ```
+
+The Manager checks this repository's latest release on start (Settings > Updates) and can update itself and the game's Meridian in place.
 
 ## Notes
 

@@ -76,21 +76,26 @@ public static class Installer
         return new GameStatus(state, game, gameVersion, installed, payload, patch, null);
     }
 
-    /// <summary>Install, repair and update are one operation: copy the payload, then (re)apply the hook. Idempotent.</summary>
-    public static void InstallOrRepair(GameInstall game)
+    /// <summary>
+    /// Install, repair and update are one operation: copy the payload, then (re)apply the hook. Idempotent.
+    /// <paramref name="payloadDir"/> is another payload to install from (a Manager update's, before it replaces ours).
+    /// </summary>
+    public static void InstallOrRepair(GameInstall game, string? payloadDir = null)
     {
         GameProcess.ThrowIfRunning(game);
+        payloadDir ??= PayloadDir;
+        bool hasPayload = File.Exists(Path.Combine(payloadDir, "Meridian.dll"));
         bool loaderPresent = File.Exists(Path.Combine(game.MeridianDir, "Meridian.dll"));
-        if (!HasPayload && !loaderPresent)
+        if (!hasPayload && !loaderPresent)
             throw new InvalidOperationException("This copy of Meridian Manager has no payload folder, so there is nothing to install. Download the full release.");
 
-        if (HasPayload)
+        if (hasPayload)
         {
             Directory.CreateDirectory(game.MeridianDir);
-            foreach (string file in Directory.GetFiles(PayloadDir))
+            foreach (string file in Directory.GetFiles(payloadDir))
                 File.Copy(file, Path.Combine(game.MeridianDir, Path.GetFileName(file)), overwrite: true);
 
-            string payloadMods = Path.Combine(PayloadDir, "mods");
+            string payloadMods = Path.Combine(payloadDir, "mods");
             if (Directory.Exists(payloadMods))
                 foreach (string modDir in Directory.GetDirectories(payloadMods))
                     InstallBundledMod(game, modDir, force: false);

@@ -10,17 +10,29 @@ public sealed class ModRowViewModel : ObservableObject
     private bool expanded;
     private string? rowError;
 
-    public ModRowViewModel(ModsViewModel owner, ModInfo info, bool enabled, ModRun? run, bool gameRunning, bool hasSession)
+    public ModRowViewModel(ModsViewModel owner, ModInfo info, bool enabled, ModRun? run, bool gameRunning, bool hasSession,
+        ReleaseInfo? update = null, string? updateProgress = null)
     {
         this.owner = owner;
         Info = info;
+        Update = update;
+        UpdateProgress = updateProgress;
         this.enabled = enabled;
         (SessionText, SessionTone, SessionReason) = Describe(info, enabled, run, gameRunning, hasSession);
         ToggleExpanded = new RelayCommand(() => owner.Expand(this));
         OpenFolder = new RelayCommand(() => owner.OpenModFolder(this));
         Remove = new RelayCommand(() => owner.RemoveAsync(this));
         SeeLog = new RelayCommand(() => owner.SeeLog());
+        UpdateMod = new RelayCommand(() => owner.UpdateModAsync(this), () => Update != null && UpdateProgress == null && owner.CanChange);
     }
+
+    /// <summary>A newer release from the repository in the manifest's "updates" field.</summary>
+    public ReleaseInfo? Update { get; }
+    public string? UpdateProgress { get; }
+    public RelayCommand UpdateMod { get; }
+    public bool HasUpdate => Update != null && UpdateProgress == null;
+    public bool IsUpdating => UpdateProgress != null;
+    public string UpdateText => Update == null ? "" : $"Update to {Update.Version}";
 
     public ModInfo Info { get; }
     public string Name => Info.Name;
@@ -112,6 +124,8 @@ public sealed class ModsViewModel : ObservableObject
     private string? installNote;
     private bool dragging;
     private string dragText = "";
+    private readonly Dictionary<string, ReleaseInfo> updates = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> updating = new(StringComparer.OrdinalIgnoreCase);
 
     public ModsViewModel(MainViewModel main)
     {
@@ -206,7 +220,9 @@ public sealed class ModsViewModel : ObservableObject
         foreach (ModInfo mod in main.Mods)
         {
             ModRun? run = main.LastSession?.Mods.GetValueOrDefault(mod.Id);
-            var row = new ModRowViewModel(this, mod, main.IsEnabled(mod), run, main.IsGameRunning, main.LastSession != null);
+            ReleaseInfo? update = updates.GetValueOrDefault(mod.Id) is { } u && Installer.IsNewer(u.Version, mod.Version) ? u : null;
+            var row = new ModRowViewModel(this, mod, main.IsEnabled(mod), run, main.IsGameRunning, main.LastSession != null,
+                update, updating.GetValueOrDefault(mod.Id));
             if (mod.Id == open)
                 row.IsExpanded = true;
             Rows.Add(row);
@@ -271,7 +287,7 @@ public sealed class ModsViewModel : ObservableObject
     }
 
     /// <summary>Also used by drag and drop.</summary>
-    public async Task InstallFromAsync(string zipPath)
+    public async Task InstallFromAsync(string zipPath, string? expectedId = null)
     {
         InstallError = null;
         InstallNote = null;
@@ -286,7 +302,7 @@ public sealed class ModsViewModel : ObservableObject
             return;
         }
         ModStore.ZipResult? result = null;
-        string? error = await main.RunAsync(() => result = ModStore.InstallZip(game, zipPath));
+        string? error = await main.RunAsync(() => result = ModStore.InstallZip(game, zipPath, expectedId));
         if (error != null)
         {
             InstallError = error;
@@ -312,6 +328,85 @@ public sealed class ModsViewModel : ObservableObject
                 : $"{fileName}. It is checked for a manifest.json before anything is written.";
         Raise(nameof(DragDetail));
         IsDragging = true;
+    }
+
+    // ------------------------------------------------------------------ mod updates ("updates": "github:owner/repo")
+
+    /// <summary>Checks every mod whose manifest names a GitHub repository. Silent: a failed check shows nothing.</summary>
+    public async Task CheckUpdatesAsync()
+    {
+        var targets = main.Mods
+            .Where(m => m.Problem == null && UpdateService.ParseGitHub(m.Updates) != null)
+            .Select(m => (m.Id, Repo: UpdateService.ParseGitHub(m.Updates)!))
+            .ToList();
+        if (targets.Count == 0)
+            return;
+        CheckResult[] results = await Task.WhenAll(targets.Select(t => UpdateService.LatestAsync(t.Repo)));
+        for (int i = 0; i < targets.Count; i++)
+        {
+            if (results[i].Release is { } release && release.Zip() != null)
+                updates[targets[i].Id] = release;
+            else
+                updates.Remove(targets[i].Id);
+        }
+        Update();
+    }
+
+    /// <summary>Downloads the release's first .zip and installs it like "Install from .zip", checking it is the same mod.</summary>
+    internal async Task UpdateModAsync(ModRowViewModel row)
+    {
+        if (row.Update?.Zip() is not { } asset || main.Game == null)
+            return;
+        string id = row.Info.Id;
+        string name = row.Name;
+        string temp = UpdateService.NewTempFolder();
+        try
+        {
+            InstallError = null;
+            InstallNote = null;
+            SetUpdating(id, "Downloading…");
+            string zip = Path.Combine(temp, Path.GetFileName(asset.Name).EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? Path.GetFileName(asset.Name) : id + ".zip");
+            int shown = -1;
+            bool downloaded = false;
+            // Progress<T> posts to the UI thread, so a last report can arrive after the download ended.
+            var report = new Progress<double>(p =>
+            {
+                if (!downloaded && (int)(p * 100) != shown)
+                {
+                    shown = (int)(p * 100);
+                    SetUpdating(id, $"Downloading, {shown}%");
+                }
+            });
+            try
+            {
+                await UpdateService.DownloadAsync(asset, zip, report);
+            }
+            catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException or UnauthorizedAccessException)
+            {
+                downloaded = true;
+                SetUpdating(id, null);
+                ShowRowError(id, $"{name} wasn't updated: the download didn't finish. Nothing changed.");
+                return;
+            }
+            downloaded = true;
+            SetUpdating(id, null);
+            await InstallFromAsync(zip, expectedId: id);
+            if (InstallError != null)
+                ShowRowError(id, InstallError);
+        }
+        finally
+        {
+            UpdateService.TryDelete(temp);
+        }
+    }
+
+    private void SetUpdating(string id, string? text)
+    {
+        if (text == null)
+            updating.Remove(id);
+        else
+            updating[id] = text;
+        Update();
     }
 
     private async Task RestoreBundledAsync()
