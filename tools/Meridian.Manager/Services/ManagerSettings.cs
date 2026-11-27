@@ -1,0 +1,49 @@
+using System.Text.Json;
+
+namespace Meridian.Manager.Services;
+
+/// <summary>The Manager's own settings: %APPDATA%\MeridianManager\settings.json (~/.config/MeridianManager on Linux).</summary>
+public sealed class ManagerSettings
+{
+    public string? GamePath { get; set; }
+    public bool AlwaysSafeMode { get; set; }
+    public bool MinimizeOnLaunch { get; set; } = true;
+
+    /// <summary>"System" (follow the OS, live), "Light" or "Dark".</summary>
+    public string Theme { get; set; } = "System";
+
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
+
+    /// <summary>Overridable with --settings &lt;file&gt; (used for testing against a copy of the game).</summary>
+    public static string FilePath { get; set; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MeridianManager", "settings.json");
+
+    public static ManagerSettings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                return JsonSerializer.Deserialize<ManagerSettings>(File.ReadAllText(FilePath), Json) ?? new();
+        }
+        catch (Exception)
+        {
+            // A broken settings file only costs the remembered path; start fresh.
+        }
+        return new();
+    }
+
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            string temp = FilePath + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(this, Json));
+            File.Move(temp, FilePath, overwrite: true);
+        }
+        catch (Exception)
+        {
+            // Not worth interrupting the player over.
+        }
+    }
+}

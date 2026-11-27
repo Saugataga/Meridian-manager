@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Meridian.Manager.ViewModels"
+             xmlns:views="using:Meridian.Manager.Views"
+             x:Class="Meridian.Manager.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <!-- Figma: v3 · 30 Settings. Label column on the left, controls on the right, spacing instead of rules. -->
+  <ScrollViewer>
+    <Grid Margin="48,36,48,28" ColumnDefinitions="252,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+      <TextBlock Grid.ColumnSpan="2" Classes="h1" Text="Settings" Margin="0,0,0,30" />
+
+      <StackPanel Grid.Row="1" Spacing="4">
+        <TextBlock Classes="section" Text="Game folder" />
+        <TextBlock Classes="small muted" Text="Where AscensionSandbox.exe is." />
+      </StackPanel>
+      <StackPanel Grid.Row="1" Grid.Column="1" Spacing="10">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                  CornerRadius="8" Height="40" Padding="14,0">
+            <TextBlock Text="{Binding GamePath}" Classes="code" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </Border>
+          <Button Grid.Column="1" Classes="outline" Content="Browse…" Command="{Binding Browse}" Height="40" Margin="14,0,0,0" />
+          <Button Grid.Column="2" Classes="link" Content="Find again" Command="{Binding FindAgain}" VerticalAlignment="Center" Margin="22,0,0,0" />
+        </Grid>
+        <TextBlock Text="{Binding FolderStatus}" FontSize="13" views:Tones.Tone="{Binding FolderStatusTone}" />
+        <TextBlock Text="{Binding FolderError}" Classes="small error" TextWrapping="Wrap" IsVisible="{Binding HasFolderError}" />
+      </StackPanel>
+
+      <TextBlock Grid.Row="2" Classes="section" Text="Appearance" Margin="0,40,0,0" />
+      <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="18" Margin="0,34,0,0">
+        <Border Background="{DynamicResource SunkBrush}" CornerRadius="8" Padding="3">
+          <StackPanel Orientation="Horizontal">
+            <Button Classes="segment" Classes.active="{Binding IsSystemTheme}" Content="System" Command="{Binding UseSystemTheme}" />
+            <Button Classes="segment" Classes.active="{Binding IsLightTheme}" Content="Light" Command="{Binding UseLightTheme}" />
+            <Button Classes="segment" Classes.active="{Binding IsDarkTheme}" Content="Dark" Command="{Binding UseDarkTheme}" />
+          </StackPanel>
+        </Border>
+        <TextBlock Text="{Binding ThemeNote}" Classes="small muted" VerticalAlignment="Center" />
+      </StackPanel>
+
+      <TextBlock Grid.Row="3" Classes="section" Text="Launching" Margin="0,40,0,0" />
+      <StackPanel Grid.Row="3" Grid.Column="1" Spacing="18" Margin="0,40,0,0">
+        <Grid ColumnDefinitions="48,*">
+          <ToggleButton Classes="switch" IsChecked="{Binding AlwaysSafeMode}" VerticalAlignment="Top" Margin="0,1,0,0" HorizontalAlignment="Left" />
+          <StackPanel Grid.Column="1" Spacing="3">
+            <TextBlock Text="Always start in safe mode" FontSize="15" />
+            <TextBlock Text="Meridian starts but loads no mods. For when a mod keeps the game from starting." Classes="small muted" TextWrapping="Wrap" />
+          </StackPanel>
+        </Grid>
+        <Grid ColumnDefinitions="48,*">
+          <ToggleButton Classes="switch" IsChecked="{Binding MinimizeOnLaunch}" VerticalAlignment="Top" Margin="0,1,0,0" HorizontalAlignment="Left" />
+          <TextBlock Grid.Column="1" Text="Minimise this window when the game starts" FontSize="15" />
+        </Grid>
+      </StackPanel>
+
+      <TextBlock Grid.Row="4" Classes="section" Text="Folders" Margin="0,40,0,0" />
+      <StackPanel Grid.Row="4" Grid.Column="1" Margin="0,42,0,0" Orientation="Horizontal" Spacing="24">
+        <Button Classes="link" Content="Game" Command="{Binding OpenGame}" IsEnabled="{Binding HasGame}" />
+        <Button Classes="link" Content="Meridian" Command="{Binding OpenMeridian}" IsEnabled="{Binding HasGame}" />
+        <Button Classes="link" Content="Mods" Command="{Binding OpenMods}" IsEnabled="{Binding HasGame}" />
+        <Button Classes="link" Content="Logs" Command="{Binding OpenLogs}" IsEnabled="{Binding HasGame}" />
+        <Button Classes="link" Content="Config" Command="{Binding OpenConfig}" IsEnabled="{Binding HasGame}" />
+        <Button Classes="link" Content="Manager settings" Command="{Binding OpenManagerSettings}" />
+      </StackPanel>
+
+      <TextBlock Grid.Row="5" Classes="section" Text="About" Margin="0,40,0,0" />
+      <StackPanel Grid.Row="5" Grid.Column="1" Spacing="6" Margin="0,40,0,0">
+        <TextBlock FontSize="15">
+          <Run Text="Meridian Manager" />
+          <Run Text="{Binding ManagerVersion}" />
+        </TextBlock>
+        <TextBlock Text="{Binding Carries}" Classes="small muted" TextWrapping="Wrap" />
+        <TextBlock Classes="small muted" TextWrapping="Wrap" Margin="0,12,0,0"
+                   Text="Meridian is unofficial and fan-made, not affiliated with the developers of Ascension Sandbox." />
+        <TextBlock Classes="small muted" Text="Fonts: Schibsted Grotesk and Red Hat Mono, SIL Open Font License." />
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

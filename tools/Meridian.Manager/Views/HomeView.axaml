@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Meridian.Manager.ViewModels"
+             xmlns:views="using:Meridian.Manager.Views"
+             x:Class="Meridian.Manager.Views.HomeView"
+             x:DataType="vm:HomeViewModel">
+  <!-- Figma: v3 · 01-05 Play. The game's name, one sentence of state, the channel, one action. -->
+  <Grid Margin="48,40,32,28" RowDefinitions="Auto,Auto,Auto,*,Auto">
+    <TextBlock Grid.Row="0" Classes="title" Text="{Binding Title}" />
+
+    <TextBlock Grid.Row="1" Classes="statement" Margin="0,10,0,0">
+      <Run Text="{Binding Lead}" FontWeight="Bold" />
+      <Run Text="{Binding Rest}" />
+    </TextBlock>
+
+    <StackPanel Grid.Row="2" Spacing="6" Margin="0,10,0,0">
+      <TextBlock Text="{Binding SubLine}" Classes="small muted" FontSize="14" TextWrapping="Wrap" MaxWidth="820"
+                 HorizontalAlignment="Left" IsVisible="{Binding HasSubLine}" />
+      <StackPanel Orientation="Horizontal" Spacing="14" IsVisible="{Binding HasGamePath}">
+        <TextBlock Text="{Binding GamePath}" Classes="code muted" FontSize="12" VerticalAlignment="Center" />
+        <Button Classes="link small" Content="Change" Command="{Binding ChangeFolder}" />
+      </StackPanel>
+    </StackPanel>
+
+    <!-- The channel runs into the action: the line leaves the diagram at mid-height, where the button sits. -->
+    <Grid Grid.Row="3" ColumnDefinitions="*,200" VerticalAlignment="Center" Margin="0,8,0,0">
+      <views:ChannelView Grid.Column="0" Points="{Binding Points}" Margin="30,0,0,0" />
+      <StackPanel Grid.Column="1" Margin="0,32,0,0" Spacing="12" VerticalAlignment="Top">
+        <Button Classes="primary" HorizontalAlignment="Stretch" Content="{Binding PrimaryText}" Command="{Binding Primary}" />
+        <Button Classes="link small" HorizontalAlignment="Center" Content="{Binding SecondaryText}" Command="{Binding Secondary}"
+                IsVisible="{Binding HasSecondary}" />
+        <TextBlock Text="{Binding Error}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding HasError}"
+                   Classes="error" Classes.muted="{Binding ErrorIsQuiet}" />
+      </StackPanel>
+    </Grid>
+
+    <StackPanel Grid.Row="4" Spacing="14">
+      <StackPanel IsVisible="{Binding ShowSearched}" Spacing="8">
+        <TextBlock Text="Searched" Classes="section" FontSize="14" />
+        <ItemsControl ItemsSource="{Binding SearchedRows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SearchedRow">
+              <Grid ColumnDefinitions="560,*" Margin="0,2">
+                <TextBlock Text="{Binding Path}" Classes="code muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Text="{Binding Result}" FontSize="13" views:Tones.Tone="{Binding ResultTone}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="itch.io and DRM-free copies can live anywhere, so they need Browse." Classes="small muted" />
+      </StackPanel>
+
+      <StackPanel Orientation="Horizontal" Spacing="18" IsVisible="{Binding ShowMaintenance}">
+        <TextBlock Text="{Binding FooterText}" Classes="small muted" VerticalAlignment="Center" />
+        <Button Classes="link small" Content="Repair" Command="{Binding Repair}" IsVisible="{Binding ShowRepairLink}" />
+        <Button Classes="link small" Content="Uninstall" Command="{Binding Uninstall}" />
+      </StackPanel>
+    </StackPanel>
+  </Grid>
+</UserControl>

@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Meridian.Manager.Views.MeridianMark">
+  <!-- The mark (branding/make_logo.py, variant A): a channel through three points on a tile.
+       Tile = primary, channel = on-primary, so it is cobalt/porcelain in light and periwinkle/indigo in dark. -->
+  <Viewbox Stretch="Uniform">
+    <Canvas Width="64" Height="64">
+      <Rectangle Canvas.Left="4" Canvas.Top="4" Width="56" Height="56" RadiusX="14" RadiusY="14" Fill="{DynamicResource PrimaryBrush}" />
+      <Path Data="M22,4 C22,20 42,17 42,32 C42,47 22,44 22,60" Stroke="{DynamicResource OnPrimaryBrush}" StrokeThickness="5" />
+      <Ellipse Canvas.Left="26" Canvas.Top="12.38" Width="12" Height="12" Fill="{DynamicResource OnPrimaryBrush}" />
+      <Ellipse Canvas.Left="36" Canvas.Top="26" Width="12" Height="12" Fill="{DynamicResource OnPrimaryBrush}" />
+      <Ellipse Canvas.Left="26" Canvas.Top="39.62" Width="12" Height="12" Fill="{DynamicResource OnPrimaryBrush}" />
+    </Canvas>
+  </Viewbox>
+</UserControl>
