@@ -42,6 +42,7 @@ internal sealed class TargetPicker
         {
             Visible = false,
             Title = "Whom to edit",
+            Borderless = true, // the picker draws the game's own frame and has its own Close
             Transient = true,
             Exclusive = true,
             WrapControls = false,

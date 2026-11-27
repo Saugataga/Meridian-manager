@@ -32,7 +32,7 @@ internal static class TargetBar
     {
         var editing = new Label { Text = "Editing", ThemeTypeVariation = Styles.Dim };
         name = new Label { ThemeTypeVariation = Styles.Value };
-        detail = new Label { ThemeTypeVariation = Styles.Dim, ClipText = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        detail = new Label { ThemeTypeVariation = Styles.Dim }; // not expanding: the buttons sit right after the text
         choose = new Button { Text = "Choose…", FocusMode = Control.FocusModeEnum.None };
         back = new Button { Text = "Back to you", FocusMode = Control.FocusModeEnum.None };
         choose.Pressed += Open;
