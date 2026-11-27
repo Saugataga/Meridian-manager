@@ -16,6 +16,7 @@ internal sealed class CultivationPage : IPage
     public string Subtitle => "Qi, stages, realms and breakthroughs.";
 
     private static readonly double[] Speeds = { 1, 2, 3, 5, 10, 25, 50, 100 };
+    private static readonly double[] RateSteps = { 1, 10, 50, 100, 500, 1000 };
 
     private static Settings S => HeavenDefierMod.Settings;
 
@@ -35,6 +36,32 @@ internal sealed class CultivationPage : IPage
                 () => S.HeavenlyQuality,
                 on => HeavenDefierMod.Set(() => S.HeavenlyQuality = on, $"Heavenly realms {(on ? "on" : "off")}"))
             .Unavailable(Hooks.Why(CultivationFeature.QualityFeature));
+
+        page.Section("Enlightenment", "Heaven and earth fall into place. Pour it into seclusion, a dao, a craft or your arts with the game's own Enlightenment button.")
+            .Button("Become enlightened", "Yours now, just as when it comes on its own: the chronicle marks it and the game's Enlightenment button lights up. Only one can be held at a time.", "Receive",
+                () => HeavenDefierMod.WithPlayer(p =>
+                {
+                    if (Enlightenment.Holds(p))
+                    {
+                        Meridian.UI.Ui.Toast("You already hold an enlightenment. Spend it with the game's Enlightenment button first.", ToastKind.Warning);
+                        return;
+                    }
+                    EnlightenmentFeature.Grant(Game.World!, p);
+                    Meridian.UI.Ui.Toast("Enlightenment! Choose how to use it with the game's Enlightenment button.", ToastKind.Success);
+                }))
+            .Text(() => Game.Player is not { } p ? ""
+                : Enlightenment.Holds(p)
+                    ? $"You hold one, since {p.EnlightenedSince}." + (S.EnlightenmentLasts ? " It will not fade." : $" Unspent, it fades in {Enlightenment.FadesOn(p)}.")
+                    : "You hold none.")
+            .Toggle("Never fades", "An enlightenment you hold waits for you as long as it takes, instead of fading after ten years.",
+                () => S.EnlightenmentLasts,
+                on => HeavenDefierMod.Set(() => S.EnlightenmentLasts = on, $"Never fades {(on ? "on" : "off")}"))
+            .Unavailable(Hooks.Why(EnlightenmentFeature.LastsFeature))
+            .Choice("Comes more often", "Multiplies the chance of one arriving on its own each month (about once in 500 years at luck and comprehension 50).",
+                RateSteps.Select(s => $"{s:0}×{(s == 1 ? "  (the game's pace)" : "")}").ToArray(),
+                () => Math.Max(0, Array.IndexOf(RateSteps, S.EnlightenmentRate)),
+                i => { S.EnlightenmentRate = RateSteps[i]; HeavenDefierMod.Save(); })
+            .Unavailable(Hooks.Why(EnlightenmentFeature.RateFeature));
 
         page.Section("Advance", "The game's own steps, so realm, lifespan and the rest follow as they would.").RequiresJourney()
             .Text(() => Target.Current is { } c ? $"For {Target.Describe(c)}, on the {Paths.Get(c.ActivePath).Name} path." : "")
