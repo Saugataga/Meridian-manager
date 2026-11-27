@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Meridian.Example</AssemblyName>
+    <RootNamespace>Meridian.Example</RootNamespace>
+    <ModId>meridian.example</ModId>
+  </PropertyGroup>
+
+  <Import Project="..\..\GameReferences.targets" />
+
+  <ItemGroup>
+    <!-- Meridian and Harmony are provided at runtime by the loader: never copy them into a mod. -->
+    <ProjectReference Include="..\..\src\Meridian\Meridian.csproj" Private="false" />
+    <PackageReference Include="Lib.Harmony" Version="2.3.6" ExcludeAssets="runtime" />
+    <None Include="manifest.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="DeployToGame" AfterTargets="Build" Condition="'$(MeridianInstallDir)' != '' And '$(DeployToGame)' != 'false'">
+    <Copy SourceFiles="$(OutDir)$(AssemblyName).dll;$(OutDir)$(AssemblyName).pdb;$(OutDir)manifest.json" DestinationFolder="$(MeridianInstallDir)\mods\$(ModId)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="$(ModId) deployed to $(MeridianInstallDir)\mods\$(ModId)" />
+  </Target>
+</Project>

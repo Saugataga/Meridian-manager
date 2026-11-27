@@ -1,0 +1,15 @@
+<Project>
+  <!--
+    Import this from any project that compiles against the game.
+    The game's own DLLs are referenced from the player's install and never copied or shipped.
+  -->
+  <Target Name="MeridianCheckGameDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(GameDataDir)' == ''" Text="Game not found. Set GameDir in GamePath.user.props (see Directory.Build.props)." />
+  </Target>
+
+  <ItemGroup Condition="'$(GameDataDir)' != ''">
+    <Reference Include="GodotSharp" HintPath="$(GameDataDir)\GodotSharp.dll" Private="false" />
+    <Reference Include="SandboxCultivation" HintPath="$(GameDataDir)\SandboxCultivation.dll" Private="false" />
+    <Reference Include="Cultivation.Sim" HintPath="$(GameDataDir)\Cultivation.Sim.dll" Private="false" />
+  </ItemGroup>
+</Project>

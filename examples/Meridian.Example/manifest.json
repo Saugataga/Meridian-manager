@@ -1,0 +1,9 @@
+{
+  "id": "meridian.example",
+  "name": "Meridian Example",
+  "version": "0.1.0",
+  "author": "Meridian",
+  "description": "Proves Meridian works: patches the save method and opens a separate window with live player info.",
+  "assembly": "Meridian.Example.dll",
+  "meridian": "0.1.0"
+}

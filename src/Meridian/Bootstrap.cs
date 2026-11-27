@@ -1,0 +1,72 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
+
+namespace Meridian;
+
+/// <summary>
+/// Entry point called by the patched game (see Meridian.Patcher). Runs inside the game's .NET
+/// startup, before any game code, so it must never throw and must not touch Harmony types until
+/// assembly resolution is set up.
+/// </summary>
+public static class Bootstrap
+{
+    private static int started;
+
+    public static void Start()
+    {
+        if (Interlocked.Exchange(ref started, 1) == 1)
+            return;
+
+        try
+        {
+            MeridianPaths.Init(typeof(Bootstrap).Assembly.Location);
+            Log.Init();
+            Log.Info($"Meridian {MeridianInfo.Version} starting ({RuntimeInformationText()})");
+            InstallResolver();
+            Run();
+        }
+        catch (Exception e)
+        {
+            // Last line of defence: never take the game down with us.
+            try { Log.Error("Meridian failed to start; the game continues without mods.", e); } catch { }
+        }
+    }
+
+    // Separate, non-inlined method so the JIT does not resolve Harmony before the resolver exists.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Run() => Loader.ModLoader.Start();
+
+    /// <summary>
+    /// Meridian and mods live in the same load context as the game, so they share the game's types.
+    /// That context only knows the game's own dependencies, so we teach it to find ours.
+    /// </summary>
+    private static void InstallResolver()
+    {
+        AssemblyLoadContext context = AssemblyLoadContext.GetLoadContext(typeof(Bootstrap).Assembly)!;
+        Log.Info($"Load context: {context.Name ?? context.GetType().Name}");
+
+        context.Resolving += (alc, name) =>
+        {
+            foreach (string dir in MeridianPaths.AssemblySearchDirs())
+            {
+                string candidate = Path.Combine(dir, name.Name + ".dll");
+                if (File.Exists(candidate))
+                    return alc.LoadFromAssemblyPath(candidate);
+            }
+            return null;
+        };
+    }
+
+    private static string RuntimeInformationText() =>
+        $"{System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}, {System.Runtime.InteropServices.RuntimeInformation.OSDescription}";
+}
+
+public static class MeridianInfo
+{
+    public static Version Version { get; } =
+        typeof(MeridianInfo).Assembly.GetName().Version ?? new Version(0, 0, 0);
+
+    /// <summary>Informational version string, e.g. "0.1.0".</summary>
+    public static string VersionText => $"{Version.Major}.{Version.Minor}.{Version.Build}";
+}

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Must match the game's runtime (see the game's SandboxCultivation.runtimeconfig.json). -->
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Meridian</AssemblyName>
+    <RootNamespace>Meridian</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <Import Project="..\..\GameReferences.targets" />
+
+  <ItemGroup>
+    <PackageReference Include="Lib.Harmony" Version="2.3.6" />
+  </ItemGroup>
+
+  <!-- Dev loop: copy the build into <game>/Meridian. -->
+  <Target Name="DeployToGame" AfterTargets="Build" Condition="'$(MeridianInstallDir)' != '' And '$(DeployToGame)' != 'false'">
+    <ItemGroup>
+      <MeridianFiles Include="$(OutDir)Meridian.dll;$(OutDir)Meridian.pdb;$(OutDir)Meridian.xml;$(OutDir)0Harmony.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(MeridianFiles)" DestinationFolder="$(MeridianInstallDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="Meridian deployed to $(MeridianInstallDir)" />
+  </Target>
+</Project>

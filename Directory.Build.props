@@ -1,0 +1,31 @@
+<Project>
+  <!--
+    Each developer points the build at their own game install.
+    Create GamePath.user.props next to this file (it is git-ignored):
+
+      <Project>
+        <PropertyGroup>
+          <GameDir>E:\path\to\ascension-sandbox</GameDir>
+        </PropertyGroup>
+      </Project>
+
+    Or pass it on the command line: dotnet build -p:GameDir="E:\path\to\game"
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)GamePath.user.props" Condition="Exists('$(MSBuildThisFileDirectory)GamePath.user.props')" />
+
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <MeridianVersion>0.1.0</MeridianVersion>
+    <Version>$(MeridianVersion)</Version>
+  </PropertyGroup>
+
+  <!-- The game's data folder (data_SandboxCultivation_<platform>), found automatically. -->
+  <PropertyGroup Condition="'$(GameDir)' != ''">
+    <GameDataDir Condition="'$(GameDataDir)' == '' And Exists('$(GameDir)\data_SandboxCultivation_windows_x86_64')">$(GameDir)\data_SandboxCultivation_windows_x86_64</GameDataDir>
+    <GameDataDir Condition="'$(GameDataDir)' == '' And Exists('$(GameDir)/data_SandboxCultivation_linux_x86_64')">$(GameDir)/data_SandboxCultivation_linux_x86_64</GameDataDir>
+    <MeridianInstallDir>$(GameDir)\Meridian</MeridianInstallDir>
+  </PropertyGroup>
+</Project>
