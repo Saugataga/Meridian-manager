@@ -98,8 +98,9 @@ internal static class ItemEdits
     public static string AddMade(World w, Character c, Design d) =>
         Said(c, Give(w, c, n => CraftingRules.MakeItem(d, Quality, d.CreatorId, n), Amount));
 
+    /// <summary>One manual: a manual teaches its art, so copies would only fill the bag. The Amount is not used.</summary>
     public static string AddManual(World w, Character c, Technique t) =>
-        Said(c, Give(w, c, _ => ItemUse.MakeManual(t), Amount));
+        Said(c, Give(w, c, _ => ItemUse.MakeManual(t), 1));
 
     public static string AddRootTreasure(World w, Character c, int elements, Element? single) =>
         Said(c, Give(w, c, _ => HeavenTreasures.MakeRoot(w.Rng, elements, single), Amount));

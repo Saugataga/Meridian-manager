@@ -289,8 +289,8 @@ internal sealed class TargetPicker
         var name = new Label();
         var bond = new Label { ThemeTypeVariation = Styles.Value };
         bond.AddThemeFontSizeOverride("font_size", 15);
-        var top = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        top.AddThemeConstantOverride("separation", 10);
+        var top = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        top.AddThemeConstantOverride("h_separation", 10);
         top.AddChild(name);
         top.AddChild(bond);
 

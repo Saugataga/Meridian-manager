@@ -53,6 +53,13 @@ internal sealed class ItemsPage : IPage
         return $"Each Add gives {ItemEdits.Amount:N0} ({ItemEdits.QualityText} work where it has one), to {to}.";
     }
 
+    /// <summary>A manual always comes alone: one teaches the art, so the Amount does not apply.</summary>
+    private static string ManualNote()
+    {
+        string to = Target.Current is { } c ? Target.Describe(c) : "you";
+        return $"Each Add gives one manual, to {to}.";
+    }
+
     /// <summary>Runs an add on the current target and says what came of it.</summary>
     private static bool Add(Func<World, Character, string> add)
     {
@@ -87,7 +94,7 @@ internal sealed class ItemsPage : IPage
     {
         page.Section("How much", "Read by every Add below.")
             .Text(() => Target.Current is { } c ? $"For {Target.Describe(c)}." : "")
-            .Number("Amount", $"How many each Add gives. Things that do not stack (gear, manuals, treasures) come one by one, at most {ItemEdits.MaxPieces} at a time.",
+            .Number("Amount", $"How many each Add gives. Things that do not stack (gear, treasures) come one by one; a manual always comes alone, at most {ItemEdits.MaxPieces} at a time.",
                 1, ItemEdits.MaxStack,
                 () => ItemEdits.Amount,
                 v => { S.ItemAmount = (int)v; HeavenDefierMod.Save(); },
@@ -166,7 +173,7 @@ internal sealed class ItemsPage : IPage
             "Add", "No art matches.",
             (w, _) => GatherManuals(w),
             e => Add((w, c) => ItemEdits.AddManual(w, c, (Technique)e.Value)),
-            Note);
+            ManualNote);
 
         page.Section("Crafted goods and manuals")
             .Row("Add a crafted good", "From the world's recipes: pills by recipe, talismans, weapons, armour and the rest. The world gains recipes as its craftsmen work.", Opener(made))

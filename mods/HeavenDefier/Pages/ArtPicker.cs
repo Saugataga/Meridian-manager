@@ -116,11 +116,20 @@ internal sealed class ArtPicker
             grade.AddItem(Item.GradeName(g));
         grade.ItemSelected += _ => Fill();
 
+        // Search on its own line, the dropdowns beneath at a set width: sized to their longest
+        // option, the three side by side could be wider than the window and push the list's
+        // buttons out of sight.
+        foreach (OptionButton o in new[] { kind, grade })
+        {
+            o.FitToLongestItem = false;
+            o.ClipText = true;
+            o.CustomMinimumSize = new Vector2(220, 0);
+        }
         var filters = new HBoxContainer();
         filters.AddThemeConstantOverride("separation", 8);
-        filters.AddChild(search);
         filters.AddChild(kind);
         filters.AddChild(grade);
+        main.AddChild(search);
         main.AddChild(filters);
         main.AddChild(new HSeparator());
 
@@ -266,8 +275,8 @@ internal sealed class ArtPicker
         var name = new Label();
         var kindLabel = new Label { ThemeTypeVariation = Styles.Value };
         kindLabel.AddThemeFontSizeOverride("font_size", 15);
-        var top = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        top.AddThemeConstantOverride("separation", 10);
+        var top = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        top.AddThemeConstantOverride("h_separation", 10);
         top.AddChild(name);
         top.AddChild(kindLabel);
 
