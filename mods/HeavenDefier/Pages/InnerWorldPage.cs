@@ -13,8 +13,8 @@ internal sealed class InnerWorldPage : IPage
 {
     public int Order => 65;
     public string Id => "meridian.heavendefier.inner";
-    public string Title => "Inner World";
-    public string Subtitle => "The world within: its lands, era and people.";
+    public string Title => "World Cultivation";
+    public string Subtitle => "The inner world you bear: its lands, era and people.";
 
     private static readonly double[] QiPaces = { 1, 2, 3, 5, 10 };
     private static readonly double[] PeoplePaces = { 1, 2, 3, 5, 10, 25 };
