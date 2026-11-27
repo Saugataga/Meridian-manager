@@ -1,6 +1,4 @@
 using Cultivation.Sim.Characters;
-using Cultivation.Sim.Professions;
-using HeavenDefier.Features;
 using Meridian;
 using Meridian.UI;
 
@@ -11,32 +9,32 @@ internal sealed class CharacterPage : IPage
     public int Order => 10;
     public string Id => "meridian.heavendefier.character";
     public string Title => "Character";
-    public string Subtitle => "Your character's purse and condition. Every change shows in the game at once.";
+    public string Subtitle => "Purse and condition of the one you are editing. Every change shows in the game at once.";
 
-    private static Settings S => HeavenDefierMod.Settings;
-    private static Character? Player => Game.Player;
+    /// <summary>The player, or the NPC chosen in the bar above.</summary>
+    private static Character? Who => Target.Current;
 
     public void Build(PageBuilder page)
     {
         page.RequiresJourney();
 
-        page.Section("Purse")
+        page.Section(() => $"{Target.Whose} purse")
             .Number("Spirit stones", "Type an amount and press Set. 250k and 1.5m work too.", 0, 1e15,
-                () => Player?.SpiritStones ?? 0,
-                v => { if (Player is { } p) p.SpiritStones = (long)v; },
+                () => Who?.SpiritStones ?? 0,
+                v => { if (Who is { } c) c.SpiritStones = (long)v; },
                 ("+10k", 10_000), ("+1m", 1_000_000));
 
-        page.Section("Condition")
-            .Number("Dao Heart", "Your resolve on the path, 0 to 100.", 0, 100,
-                () => Math.Round(Player?.DaoHeart ?? 0),
-                v => { if (Player is { } p) p.DaoHeart = v; },
+        page.Section(() => $"{Target.Whose} condition")
+            .Number("Dao Heart", "Resolve on the path, 0 to 100.", 0, 100,
+                () => Math.Round(Who?.DaoHeart ?? 0),
+                v => { if (Who is { } c) c.DaoHeart = v; },
                 ("Max", 100))
-            .Button("Pill toxin", "Pills leave toxin that builds to 100 and slows your cultivation.", "Purge",
-                () => HeavenDefierMod.WithPlayer(p =>
+            .Button("Pill toxin", "Pills leave toxin that builds to 100 and slows cultivation.", "Purge",
+                () => Target.WithTarget(c =>
                 {
-                    p.PillToxin = 0;
-                    Ui.Toast("Pill toxin purged.", ToastKind.Success);
+                    c.PillToxin = 0;
+                    Ui.Toast(Target.IsPlayer ? "Pill toxin purged." : $"{c.FullName}'s pill toxin purged.", ToastKind.Success);
                 }))
-            .Text(() => Player is { } p ? $"Toxin now: {p.PillToxin:0.#} of 100" : "");
+            .Text(() => Who is { } c ? $"Toxin now: {c.PillToxin:0.#} of 100" : "");
     }
 }

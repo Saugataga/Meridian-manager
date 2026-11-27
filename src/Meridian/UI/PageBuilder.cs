@@ -56,6 +56,15 @@ public sealed class PageBuilder
         return new SectionBuilder(this, rows);
     }
 
+    /// <summary>A section whose heading is re-read on every refresh, e.g. "Where you stand" / "Where they stand".</summary>
+    public SectionBuilder Section(Func<string> title, string? description = null)
+    {
+        SectionBuilder section = Section(title(), description);
+        var heading = (Label)Root.GetChild(Root.GetChildCount() - 1).GetChild(0);
+        Refreshers.Add(() => heading.Text = title());
+        return section;
+    }
+
     /// <summary>Runs <paramref name="refresh"/> whenever the page refreshes.</summary>
     public PageBuilder OnRefresh(Action refresh)
     {
@@ -95,7 +104,7 @@ public sealed class SectionBuilder
     }
 
     /// <summary>This section's controls work on the loaded journey: they are disabled on the menus.
-    /// Call right after <see cref="PageBuilder.Section"/>.</summary>
+    /// Call right after <see cref="PageBuilder.Section(string, string?)"/>.</summary>
     public SectionBuilder RequiresJourney()
     {
         needsJourney = true;
