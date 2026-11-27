@@ -1,0 +1,52 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    v3 tokens (Figma: Meridian Manager / "v3 · Tokens"). Every colour in the app comes from here.
+    Light: blue-and-white porcelain. Dark: indigo-dyed cloth with undyed white.
+    Celadon is the only second hue and only means "healthy". Text roles meet WCAG AA on background.
+  -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="BgBrush" Color="#EDF1F6" />
+      <SolidColorBrush x:Key="SurfaceBrush" Color="#F7F9FC" />
+      <SolidColorBrush x:Key="SunkBrush" Color="#E1E7EF" />
+      <SolidColorBrush x:Key="LineBrush" Color="#CDD6E2" />
+      <SolidColorBrush x:Key="RowLineBrush" Color="#DCE2EA" />
+      <SolidColorBrush x:Key="TextBrush" Color="#16233F" />
+      <SolidColorBrush x:Key="MutedBrush" Color="#4F5B75" />
+      <SolidColorBrush x:Key="FaintBrush" Color="#636E87" />
+      <SolidColorBrush x:Key="PrimaryBrush" Color="#2348A0" />
+      <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#1B3A85" />
+      <SolidColorBrush x:Key="PrimarySoftBrush" Color="#D9E2F3" />
+      <SolidColorBrush x:Key="OnPrimaryBrush" Color="#F7F9FC" />
+      <SolidColorBrush x:Key="HealthyBrush" Color="#3B7564" />
+      <SolidColorBrush x:Key="HealthyFillBrush" Color="#5E9A86" />
+      <SolidColorBrush x:Key="AttentionBrush" Color="#85661F" />
+      <SolidColorBrush x:Key="ErrorBrush" Color="#A24A44" />
+      <SolidColorBrush x:Key="ScrimBrush" Color="#16233F" Opacity="0.32" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="BgBrush" Color="#111A33" />
+      <SolidColorBrush x:Key="SurfaceBrush" Color="#18234A" />
+      <SolidColorBrush x:Key="SunkBrush" Color="#22305C" />
+      <SolidColorBrush x:Key="LineBrush" Color="#2A3760" />
+      <SolidColorBrush x:Key="RowLineBrush" Color="#222E55" />
+      <SolidColorBrush x:Key="TextBrush" Color="#E4EAF3" />
+      <SolidColorBrush x:Key="MutedBrush" Color="#9AA6C2" />
+      <SolidColorBrush x:Key="FaintBrush" Color="#8390AE" />
+      <SolidColorBrush x:Key="PrimaryBrush" Color="#8FAAF0" />
+      <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#A9BEF5" />
+      <SolidColorBrush x:Key="PrimarySoftBrush" Color="#23346A" />
+      <SolidColorBrush x:Key="OnPrimaryBrush" Color="#111A33" />
+      <SolidColorBrush x:Key="HealthyBrush" Color="#7FBFA9" />
+      <SolidColorBrush x:Key="HealthyFillBrush" Color="#6FAF98" />
+      <SolidColorBrush x:Key="AttentionBrush" Color="#D6B467" />
+      <SolidColorBrush x:Key="ErrorBrush" Color="#E8948C" />
+      <SolidColorBrush x:Key="ScrimBrush" Color="#05080F" Opacity="0.55" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <!-- Bundled, SIL Open Font License (Assets/Fonts). -->
+  <FontFamily x:Key="UiFont">avares://MeridianManager/Assets/Fonts#Schibsted Grotesk</FontFamily>
+  <FontFamily x:Key="CodeFont">avares://MeridianManager/Assets/Fonts#Red Hat Mono</FontFamily>
+</ResourceDictionary>

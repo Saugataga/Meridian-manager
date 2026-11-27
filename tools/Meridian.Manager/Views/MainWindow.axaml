@@ -1,0 +1,107 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Meridian.Manager.ViewModels"
+        xmlns:views="using:Meridian.Manager.Views"
+        x:Class="Meridian.Manager.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="Meridian"
+        Icon="avares://MeridianManager/Assets/meridian.ico"
+        Width="1100" Height="720" MinWidth="940" MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        DragDrop.AllowDrop="True">
+
+  <Window.DataTemplates>
+    <DataTemplate DataType="vm:HomeViewModel"><views:HomeView /></DataTemplate>
+    <DataTemplate DataType="vm:ModsViewModel"><views:ModsView /></DataTemplate>
+    <DataTemplate DataType="vm:LogsViewModel"><views:LogsView /></DataTemplate>
+    <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsView /></DataTemplate>
+  </Window.DataTemplates>
+
+  <Grid RowDefinitions="56,*">
+    <!-- Top bar: mark, name, the four places, and whether the game is running. -->
+    <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="Auto,*,Auto" Margin="30,0,32,0">
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <views:MeridianMark Width="28" Height="28" />
+          <TextBlock Text="Meridian" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="30" Margin="64,0,0,0">
+          <Button Classes="nav" Classes.active="{Binding IsPlay}" Command="{Binding ShowPlay}">
+            <Grid>
+              <TextBlock Text="Play" VerticalAlignment="Center" />
+              <Border Height="2" VerticalAlignment="Bottom" Background="{DynamicResource PrimaryBrush}" IsVisible="{Binding IsPlay}" />
+            </Grid>
+          </Button>
+          <Button Classes="nav" Classes.active="{Binding IsMods}" Command="{Binding ShowMods}">
+            <Grid>
+              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                <TextBlock Text="Mods" />
+                <TextBlock Text="{Binding ModCountText}" Classes="faint" FontWeight="Medium" />
+              </StackPanel>
+              <Border Height="2" VerticalAlignment="Bottom" Background="{DynamicResource PrimaryBrush}" IsVisible="{Binding IsMods}" />
+            </Grid>
+          </Button>
+          <Button Classes="nav" Classes.active="{Binding IsLogs}" Command="{Binding ShowLogs}">
+            <Grid>
+              <TextBlock Text="Logs" VerticalAlignment="Center" />
+              <Border Height="2" VerticalAlignment="Bottom" Background="{DynamicResource PrimaryBrush}" IsVisible="{Binding IsLogs}" />
+            </Grid>
+          </Button>
+          <Button Classes="nav" Classes.active="{Binding IsSettings}" Command="{Binding ShowSettings}">
+            <Grid>
+              <TextBlock Text="Settings" VerticalAlignment="Center" />
+              <Border Height="2" VerticalAlignment="Bottom" Background="{DynamicResource PrimaryBrush}" IsVisible="{Binding IsSettings}" />
+            </Grid>
+          </Button>
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Ellipse Width="8" Height="8" Fill="{DynamicResource HealthyFillBrush}" IsVisible="{Binding IsGameRunning}" />
+          <TextBlock Text="{Binding GameProcessText}" FontSize="13" Classes="muted" Classes.running="{Binding IsGameRunning}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <ContentControl Grid.Row="1" Content="{Binding CurrentPage}" />
+
+    <!-- Drop target over the whole window while a file is dragged in. -->
+    <Panel Grid.Row="1" Margin="32,24" IsVisible="{Binding ModsPage.IsDragging}" IsHitTestVisible="False">
+      <Rectangle RadiusX="14" RadiusY="14" Fill="{DynamicResource SunkBrush}" Opacity="0.94" />
+      <Rectangle RadiusX="14" RadiusY="14" Stroke="{DynamicResource PrimaryBrush}" StrokeThickness="2" StrokeDashArray="4,3" />
+      <StackPanel Margin="40,48" Spacing="8">
+        <TextBlock Text="{Binding ModsPage.DragText}" FontSize="28" FontWeight="Bold" />
+        <TextBlock Text="{Binding ModsPage.DragDetail}" Classes="body muted" />
+      </StackPanel>
+    </Panel>
+
+    <!-- Questions (uninstall, remove) over a scrim. -->
+    <Panel Grid.RowSpan="2" IsVisible="{Binding HasConfirm}">
+      <Border Background="{DynamicResource ScrimBrush}" />
+      <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="12" Padding="32,28" Width="560"
+              HorizontalAlignment="Center" VerticalAlignment="Center"
+              BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{Binding Confirm.Title}" FontSize="22" FontWeight="Bold" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Confirm.Message}" Classes="body muted" />
+          <ItemsControl ItemsSource="{Binding Confirm.Choices}" Margin="0,10,0,0">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="22" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ConfirmChoice">
+                <Panel>
+                  <Button Classes="primary compact" IsVisible="{Binding IsPrimary}" Content="{Binding Text}"
+                          Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Confirm.Choose}" CommandParameter="{Binding}" />
+                  <Button Classes="link" Classes.danger="{Binding IsDanger}" IsVisible="{Binding !IsPrimary}" Content="{Binding Text}"
+                          VerticalAlignment="Center" Margin="0,12,0,0"
+                          Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Confirm.Choose}" CommandParameter="{Binding}" />
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </Panel>
+  </Grid>
+</Window>

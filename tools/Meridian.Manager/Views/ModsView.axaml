@@ -1,0 +1,107 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Meridian.Manager.ViewModels"
+             xmlns:views="using:Meridian.Manager.Views"
+             x:Class="Meridian.Manager.Views.ModsView"
+             x:DataType="vm:ModsViewModel">
+  <!-- Figma: v3 · 10-13 Mods. A table with inline switches; a row opens in place. -->
+  <Grid Margin="48,36,48,24" RowDefinitions="Auto,Auto,*,Auto">
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="h1" Text="Mods" />
+        <TextBlock Text="{Binding Summary}" Classes="body muted" IsVisible="{Binding ShowSummary}" />
+        <TextBlock Text="{Binding LockedText}" Classes="body attention" IsVisible="{Binding IsLocked}" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Spacing="10" VerticalAlignment="Top" Margin="0,8,0,0" IsVisible="{Binding HasGame}">
+        <StackPanel Orientation="Horizontal" Spacing="24" HorizontalAlignment="Right">
+          <Button Classes="link" Content="Open mods folder" Command="{Binding OpenModsFolder}" VerticalAlignment="Center" />
+          <Button Classes="outline" Content="Install from .zip…" Command="{Binding InstallZip}" />
+        </StackPanel>
+        <TextBlock Text="{Binding InstallError}" Classes="small error" TextWrapping="Wrap" MaxWidth="460" TextAlignment="Right"
+                   HorizontalAlignment="Right" IsVisible="{Binding HasInstallError}" />
+        <TextBlock Text="{Binding InstallNote}" Classes="small healthy" HorizontalAlignment="Right" IsVisible="{Binding HasInstallNote}" />
+      </StackPanel>
+    </Grid>
+
+    <!-- Column heads, sentence case. -->
+    <Grid Grid.Row="1" ColumnDefinitions="60,*,90,150,280" Margin="8,22,8,8" IsVisible="{Binding HasRows}">
+      <TextBlock Grid.Column="1" Text="Mod" Classes="small muted" />
+      <TextBlock Grid.Column="2" Text="Version" Classes="small muted" />
+      <TextBlock Grid.Column="3" Text="Author" Classes="small muted" />
+      <TextBlock Grid.Column="4" Text="Last session" Classes="small muted" />
+    </Grid>
+
+    <ScrollViewer Grid.Row="2" IsVisible="{Binding HasRows}">
+      <ItemsControl ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ModRowViewModel">
+            <Border CornerRadius="8" Classes.open="{Binding IsExpanded}">
+              <Border.Styles>
+                <Style Selector="Border.open">
+                  <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+                </Style>
+              </Border.Styles>
+              <StackPanel>
+                <Grid ColumnDefinitions="60,*" Height="52">
+                  <ToggleButton Classes="switch" IsChecked="{Binding IsEnabled}" IsEnabled="{Binding CanToggle}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="row" Command="{Binding ToggleExpanded}" Height="52">
+                    <Grid ColumnDefinitions="*,90,150,280" Margin="0,0,8,0">
+                      <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
+                                 TextTrimming="CharacterEllipsis" views:Tones.Tone="{Binding NameTone}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Version}" VerticalAlignment="Center" views:Tones.Tone="{Binding NameTone}" />
+                      <TextBlock Grid.Column="2" Text="{Binding Author}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                 views:Tones.Tone="{Binding NameTone}" />
+                      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SessionText}" views:Tones.Tone="{Binding SessionTone}" />
+                        <Button Classes="link" Content="See log" Command="{Binding SeeLog}" IsVisible="{Binding ShowSeeLog}" />
+                      </StackPanel>
+                    </Grid>
+                  </Button>
+                </Grid>
+                <!-- Opened in place. -->
+                <StackPanel IsVisible="{Binding IsExpanded}" Margin="60,0,24,18" Spacing="10">
+                  <TextBlock Text="{Binding Description}" Classes="body" FontSize="14" />
+                  <TextBlock Text="{Binding SessionReason}" Classes="small error" TextWrapping="Wrap" IsVisible="{Binding HasSessionReason}" />
+                  <StackPanel Orientation="Horizontal" Spacing="20">
+                    <TextBlock Text="{Binding FolderText}" Classes="code muted" FontSize="12" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Facts}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" views:Tones.Tone="{Binding FactsTone}" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="22" Margin="0,4,0,0">
+                    <Button Classes="link small" Content="Open folder" Command="{Binding OpenFolder}" />
+                    <Button Classes="link small danger" Content="Remove" Command="{Binding Remove}" IsEnabled="{Binding CanRemove}" />
+                  </StackPanel>
+                  <TextBlock Text="{Binding RowError}" Classes="small error" TextWrapping="Wrap" IsVisible="{Binding HasRowError}" />
+                </StackPanel>
+                <Border Height="1" Background="{DynamicResource RowLineBrush}" Margin="8,0" IsVisible="{Binding !IsExpanded}" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <!-- Empty: the channel with nothing on it yet. -->
+    <StackPanel Grid.Row="2" IsVisible="{Binding IsEmpty}" Spacing="14" Margin="0,40,0,0">
+      <Canvas Width="620" Height="70" HorizontalAlignment="Left">
+        <Path Data="M10,50 C142,50 162,10 292,10 C422,10 442,50 572,50" Stroke="{DynamicResource LineBrush}" StrokeThickness="3" />
+        <Ellipse Canvas.Left="0" Canvas.Top="40" Width="20" Height="20" Fill="{DynamicResource PrimaryBrush}"
+                 Stroke="{DynamicResource BgBrush}" StrokeThickness="3" />
+        <Ellipse Canvas.Left="285" Canvas.Top="3" Width="14" Height="14" Fill="{DynamicResource BgBrush}"
+                 Stroke="{DynamicResource FaintBrush}" StrokeThickness="2" />
+        <Ellipse Canvas.Left="565" Canvas.Top="43" Width="14" Height="14" Fill="{DynamicResource BgBrush}"
+                 Stroke="{DynamicResource FaintBrush}" StrokeThickness="2" />
+      </Canvas>
+      <TextBlock Text="No mods on the channel yet." Classes="h2" Margin="0,16,0,0" />
+      <TextBlock Classes="body muted" Text="Drop a mod's .zip anywhere in this window, or pick one. Each mod lives in Meridian\mods\&lt;id&gt;." />
+      <StackPanel Orientation="Horizontal" Spacing="24" Margin="0,8,0,0">
+        <Button Classes="primary compact" Content="Choose a .zip…" Command="{Binding InstallZip}" />
+        <Button Classes="link" Content="{Binding BundledName}" Command="{Binding RestoreBundled}" IsVisible="{Binding CanRestoreBundled}"
+                VerticalAlignment="Center" />
+      </StackPanel>
+    </StackPanel>
+
+    <TextBlock Grid.Row="3" Classes="small muted" Margin="0,12,0,0" IsVisible="{Binding HasRows}"
+               Text="Drop a .zip anywhere in this window to install it. A mod with the same id is replaced." />
+  </Grid>
+</UserControl>
