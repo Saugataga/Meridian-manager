@@ -40,7 +40,7 @@ internal sealed class DaoPage : IPage
             {
                 int n = DaoFeature.MasterAll(c);
                 string who = Target.IsPlayer ? "" : $"{c.FullName}: ";
-                Ui.Toast(n == 0 ? $"{who}every Dao already stands at 100." : $"{who}mastered {n} Dao(s).", ToastKind.Success);
+                Ui.Toast(n == 0 ? $"{who}Every Dao already stands at 100." : $"{who}Mastered {n} Dao(s).", ToastKind.Success);
             }))
             .ChoiceAction("One", "The Dao you choose to 100, now.", DaoNames, "Master", i => Target.WithTarget(c =>
             {

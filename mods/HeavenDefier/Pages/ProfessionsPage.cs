@@ -33,7 +33,7 @@ internal sealed class ProfessionsPage : IPage
             {
                 int n = CraftingFeature.MakeAllSaint(c);
                 string who = Target.IsPlayer ? "" : $"{c.FullName}: ";
-                Ui.Toast(n == 0 ? $"{who}already a Saint in every profession." : $"{who}Saint in {n} more profession(s).", ToastKind.Success);
+                Ui.Toast(n == 0 ? $"{who}Already a Saint in every profession." : $"{who}Saint in {n} more profession(s).", ToastKind.Success);
             }))
             .ChoiceAction("One", "Saint (100) in the profession you choose.", names, "Make Saint", i => Target.WithTarget(c =>
             {
