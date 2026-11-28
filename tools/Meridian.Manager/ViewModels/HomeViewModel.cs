@@ -61,6 +61,7 @@ public sealed class HomeViewModel : ObservableObject
         InstallState.Checking => "",
         InstallState.GameNotFound => "Not found.",
         InstallState.Error => "Can't read the game.",
+        InstallState.Incompatible => "Needs a newer game.",
         InstallState.NotInstalled => "Not modded yet.",
         InstallState.NeedsRepair => "Needs repair.",
         InstallState.OutOfDate => "Update ready.",
@@ -72,6 +73,7 @@ public sealed class HomeViewModel : ObservableObject
         InstallState.Checking => "Checking the game and Meridian's files…",
         InstallState.GameNotFound => "Show Meridian the folder that has AscensionSandbox.exe.",
         InstallState.Error => "Its files don't look like a build Meridian knows.",
+        InstallState.Incompatible => $"Meridian {S.PayloadMeridian} doesn't run on this version of the game.",
         InstallState.NotInstalled => Installer.HasPayload
             ? $"Install adds Meridian {S.PayloadMeridian}{BundledPhrase()}."
             : "This copy of the Manager carries nothing to install.",
@@ -88,7 +90,7 @@ public sealed class HomeViewModel : ObservableObject
         InstallState.GameNotFound => main.Searched.Count == 0
             ? "No Steam library was found on this computer."
             : $"Looked in {SearchedPhrase()}.",
-        InstallState.Error => S.Problem ?? "",
+        InstallState.Error or InstallState.Incompatible => S.Problem ?? "",
         InstallState.NotInstalled => "One small hook goes into the game's startup and the original file is backed up. Uninstall puts it back.",
         InstallState.NeedsRepair => "This usually means the game updated. Repair adds the hook back; your mods and settings stay as they are.",
         InstallState.OutOfDate => "Updating keeps your mods and settings.",
@@ -104,7 +106,7 @@ public sealed class HomeViewModel : ObservableObject
 
     public string PrimaryText => State switch
     {
-        InstallState.GameNotFound or InstallState.Error => "Browse…",
+        InstallState.GameNotFound or InstallState.Error or InstallState.Incompatible => "Browse…",
         InstallState.NotInstalled => "Install",
         InstallState.NeedsRepair => "Repair",
         InstallState.OutOfDate => "Update",
@@ -122,7 +124,7 @@ public sealed class HomeViewModel : ObservableObject
 
     public string SecondaryText => State switch
     {
-        InstallState.GameNotFound or InstallState.Error => "Scan again",
+        InstallState.GameNotFound or InstallState.Error or InstallState.Incompatible => "Scan again",
         InstallState.NotInstalled or InstallState.NeedsRepair => "Play without mods",
         InstallState.OutOfDate => $"Play {S.InstalledMeridian} anyway",
         InstallState.Installed when main.Settings.AlwaysSafeMode => "Play with mods",
@@ -182,7 +184,7 @@ public sealed class HomeViewModel : ObservableObject
         Error = null;
         switch (State)
         {
-            case InstallState.GameNotFound or InstallState.Error:
+            case InstallState.GameNotFound or InstallState.Error or InstallState.Incompatible:
                 await BrowseAsync();
                 break;
             case InstallState.NotInstalled or InstallState.NeedsRepair or InstallState.OutOfDate:
@@ -199,7 +201,7 @@ public sealed class HomeViewModel : ObservableObject
         Error = null;
         switch (State)
         {
-            case InstallState.GameNotFound or InstallState.Error:
+            case InstallState.GameNotFound or InstallState.Error or InstallState.Incompatible:
                 await main.RefreshAsync();
                 break;
             case InstallState.Installed when main.Settings.AlwaysSafeMode:
@@ -269,6 +271,13 @@ public sealed class HomeViewModel : ObservableObject
                 points.Add(new("MD-1", "Game", "looking…", Tone.Faint, "", PointKind.Waiting));
                 points.Add(new("MD-2", "Hook", "", Tone.Faint, "", PointKind.Waiting));
                 points.Add(new("MD-3", "Meridian", "", Tone.Faint, "", PointKind.Waiting));
+                return points;
+
+            case InstallState.Incompatible:
+                // The game is there; it is just older than this Meridian: the channel stops at the hook.
+                points.Add(new("MD-1", "Game", gameVersion.Length > 0 ? $"{gameVersion}, found" : "found", Tone.Muted, "", PointKind.Healthy));
+                points.Add(new("MD-2", "Hook", "needs a newer game", Tone.Attention, "the channel stops here", PointKind.Blocked));
+                points.Add(new("MD-3", $"Meridian {S.PayloadMeridian}".TrimEnd(), "won't run on this version", Tone.Faint, "", PointKind.Waiting));
                 return points;
 
             case InstallState.GameNotFound or InstallState.Error:

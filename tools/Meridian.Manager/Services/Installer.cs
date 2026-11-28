@@ -1,5 +1,8 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Text.Json;
 using Meridian.Patcher;
 
 namespace Meridian.Manager.Services;
@@ -16,6 +19,8 @@ public enum InstallState
     OutOfDate,
     /// <summary>The game could not be read (unexpected build, unreadable files).</summary>
     Error,
+    /// <summary>The Meridian this Manager carries is built for a newer .NET than the game runs on (an older game).</summary>
+    Incompatible,
 }
 
 public sealed record GameStatus(
@@ -63,6 +68,9 @@ public static class Installer
             return new GameStatus(InstallState.Error, game, gameVersion, installed, payload, null, e.Message);
         }
 
+        if (Incompatibility(game) is { } why)
+            return new GameStatus(InstallState.Incompatible, game, gameVersion, installed, payload, patch, why);
+
         InstallState state;
         if (installed == null)
             state = patch == PatchState.Patched ? InstallState.NeedsRepair : InstallState.NotInstalled;
@@ -84,6 +92,8 @@ public static class Installer
     {
         GameProcess.ThrowIfRunning(game);
         payloadDir ??= PayloadDir;
+        if (Incompatibility(game, payloadDir) is { } why)
+            throw new InvalidOperationException(why);
         bool hasPayload = File.Exists(Path.Combine(payloadDir, "Meridian.dll"));
         bool loaderPresent = File.Exists(Path.Combine(game.MeridianDir, "Meridian.dll"));
         if (!hasPayload && !loaderPresent)
@@ -106,6 +116,62 @@ public static class Installer
         Directory.CreateDirectory(ConfigDir(game));
 
         GamePatcher.Patch(game);
+    }
+
+    /// <summary>
+    /// Why the Meridian in <paramref name="payloadDir"/> can't run in this game, or null if it can.
+    /// Meridian compiles against the game's own files, so it is built for the .NET the game runs on
+    /// (Ascension Sandbox moved from .NET 8 to .NET 9 in 0.13.71). A Meridian built for a newer .NET
+    /// than the game's never loads, and the game would simply start without mods.
+    /// </summary>
+    public static string? Incompatibility(GameInstall game, string? payloadDir = null)
+    {
+        string dll = Path.Combine(payloadDir ?? PayloadDir, "Meridian.dll");
+        int? needs = File.Exists(dll) ? DotNetMajorOf(dll) : null;
+        int? has = GameDotNetMajor(game);
+        if (needs == null || has == null || needs <= has)
+            return null;
+        string firstGame = needs switch { 9 => "0.13.71", _ => "a newer version" };
+        return $"This Meridian is made for Ascension Sandbox {firstGame} or newer (it runs on .NET {needs}; this game runs on .NET {has}). " +
+               "Update the game, or use the Meridian release made for this version.";
+    }
+
+    /// <summary>The .NET major version an assembly was built against, from its System.Runtime reference.</summary>
+    private static int? DotNetMajorOf(string path)
+    {
+        try
+        {
+            using var stream = File.OpenRead(path);
+            using var pe = new PEReader(stream);
+            MetadataReader md = pe.GetMetadataReader();
+            foreach (AssemblyReferenceHandle handle in md.AssemblyReferences)
+            {
+                AssemblyReference reference = md.GetAssemblyReference(handle);
+                if (md.GetString(reference.Name) == "System.Runtime")
+                    return reference.Version.Major;
+            }
+        }
+        catch (Exception)
+        {
+            // Unreadable: don't block on it.
+        }
+        return null;
+    }
+
+    /// <summary>The .NET major version the game runs on: "tfm": "net9.0" in its runtimeconfig.</summary>
+    private static int? GameDotNetMajor(GameInstall game)
+    {
+        try
+        {
+            string config = Path.Combine(game.DataDir, "SandboxCultivation.runtimeconfig.json");
+            using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(config));
+            string tfm = doc.RootElement.GetProperty("runtimeOptions").GetProperty("tfm").GetString() ?? "";
+            return int.TryParse(tfm.Replace("net", "").Split('.')[0], out int major) ? major : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     /// <summary>Copies the bundled mods back (the "Put back Heaven Defier" action on an empty mod list).</summary>
