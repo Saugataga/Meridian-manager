@@ -50,6 +50,36 @@ internal static class GameHooks
 
         UI.Ui.Start();
         ModLoader.GameReady();
+        WritePatchList();
+    }
+
+    /// <summary>
+    /// Writes every game method patched this run, and by whom, to Meridian/logs/patches.txt. The
+    /// update check (tools/update-check.ps1) reads it to show which hooked methods a game update changed.
+    /// One line per method: "Namespace.Type|Method|ParamType,ParamType|owner,owner".
+    /// </summary>
+    private static void WritePatchList()
+    {
+        try
+        {
+            var lines = new List<string>();
+            foreach (System.Reflection.MethodBase method in Harmony.GetAllPatchedMethods())
+            {
+                Patches? info = Harmony.GetPatchInfo(method);
+                if (info == null || method.DeclaringType == null)
+                    continue;
+                string args = string.Join(",", method.GetParameters().Select(p => p.ParameterType.Name));
+                string owners = string.Join(",", info.Owners.Distinct().OrderBy(o => o));
+                lines.Add($"{method.DeclaringType.FullName}|{method.Name}|{args}|{owners}");
+            }
+            lines.Sort(StringComparer.Ordinal);
+            File.WriteAllLines(Path.Combine(MeridianPaths.LogsDir, "patches.txt"),
+                new[] { $"# Ascension Sandbox {Game.Version}, Meridian {MeridianInfo.VersionText}: {lines.Count} patched methods" }.Concat(lines));
+        }
+        catch (Exception e)
+        {
+            Log.Warn($"Could not write the patch list: {e.Message}");
+        }
     }
 
     private static void SavePostfix() => Events.RaiseSaved();

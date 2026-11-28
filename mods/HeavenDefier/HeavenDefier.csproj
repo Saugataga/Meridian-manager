@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>$(GameTargetFramework)</TargetFramework>
     <AssemblyName>HeavenDefier</AssemblyName>
     <RootNamespace>HeavenDefier</RootNamespace>
     <ModId>meridian.heavendefier</ModId>

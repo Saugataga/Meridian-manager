@@ -14,14 +14,18 @@ internal static class Hooks
     /// <summary>Why a feature is unavailable, or null if it works.</summary>
     public static string? Why(string feature) => unavailable.GetValueOrDefault(feature);
 
+    /// <param name="args">
+    /// The target's parameter types, when the game has (or may add) several methods of that name.
+    /// Without them a game update that adds an overload makes the name ambiguous and the hook fails.
+    /// </param>
     public static void Patch(Harmony harmony, string feature, string target, Type patches,
-        string? prefix = null, string? postfix = null, string? finalizer = null)
+        string? prefix = null, string? postfix = null, string? finalizer = null, Type[]? args = null)
     {
         if (unavailable.ContainsKey(feature))
             return;
         try
         {
-            var method = AccessTools.Method(target) ?? throw new MissingMethodException(target);
+            var method = AccessTools.Method(target, args) ?? throw new MissingMethodException(target);
             harmony.Patch(method,
                 prefix: prefix == null ? null : new HarmonyMethod(patches, prefix),
                 postfix: postfix == null ? null : new HarmonyMethod(patches, postfix),

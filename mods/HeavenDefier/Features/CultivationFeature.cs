@@ -54,7 +54,9 @@ internal static class CultivationFeature
         }
 
         Hooks.Patch(h, SureFeature, $"{system}:BreakthroughChance", me, postfix: nameof(SurePostfix));
-        Hooks.Patch(h, SureFeature, $"{system}:TribulationChance", me, postfix: nameof(SurePostfix));
+        Hooks.Patch(h, SureFeature, $"{system}:TribulationChance", me, postfix: nameof(SurePostfix),
+            // The core overload: since 0.13.71 a (World, Character, RealmInfo, double) wrapper calls it.
+            args: new[] { typeof(Cultivation.Sim.Characters.Character), typeof(Cultivation.Sim.Cultivation.RealmInfo), typeof(double) });
         Hooks.Patch(h, SureFeature, $"{system}:CompleteTribulation", me, prefix: nameof(CompleteTribulationPrefix));
 
         Hooks.Patch(h, QualityFeature, "Cultivation.Sim.Cultivation.BreakthroughQuality:Record", me, postfix: nameof(RecordPostfix));

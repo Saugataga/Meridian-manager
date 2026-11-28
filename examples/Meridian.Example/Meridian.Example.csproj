@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>$(GameTargetFramework)</TargetFramework>
     <AssemblyName>Meridian.Example</AssemblyName>
     <RootNamespace>Meridian.Example</RootNamespace>
     <ModId>meridian.example</ModId>

@@ -37,7 +37,9 @@ internal static class ThreeBodiesFeature
         Type me = typeof(ThreeBodiesFeature);
         Hooks.Patch(h, AlongsideFeature, $"{system}:CultivateMonths", me, postfix: nameof(CultivateMonthsPostfix));
         Hooks.Patch(h, SureFeature, $"{system}:BreakthroughChance", me, postfix: nameof(BreakthroughChancePostfix));
-        Hooks.Patch(h, SureFeature, $"{system}:TribulationChance", me, postfix: nameof(TribulationChancePostfix));
+        Hooks.Patch(h, SureFeature, $"{system}:TribulationChance", me, postfix: nameof(TribulationChancePostfix),
+            // The core overload: since 0.13.71 a (World, Character, RealmInfo, double) wrapper calls it.
+            args: new[] { typeof(Cultivation.Sim.Characters.Character), typeof(Cultivation.Sim.Cultivation.RealmInfo), typeof(double) });
         Hooks.Patch(h, SureFeature, $"{system}:CompleteTribulation", me, prefix: nameof(CompleteTribulationPrefix));
     }
 
