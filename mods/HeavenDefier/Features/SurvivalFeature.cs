@@ -75,7 +75,11 @@ internal static class SurvivalFeature
         return false;
     }
 
-    /// <summary>A winner who would kill the player, or destroy their soul, spares them instead.</summary>
+    /// <summary>
+    /// A winner who would kill the player, or destroy their soul, spares them instead. Since 0.13.71
+    /// the fight's end may first let a bystander step in (Defeats.Rescue) or, for a player beast, a
+    /// victor throw a cord over them (Defeats.Tamed): both happen before ApplyMercy and are left alone.
+    /// </summary>
     private static void ApplyMercyPrefix(Character loser, ref MercyChoice choice)
     {
         if ((choice == MercyChoice.Kill || choice == MercyChoice.DestroySoul) && Undying(loser))

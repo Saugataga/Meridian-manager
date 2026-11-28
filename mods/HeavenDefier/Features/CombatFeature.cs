@@ -413,6 +413,7 @@ internal static class CombatFeature
         me.DreadRounds = 0;
         me.OffBalanceRounds = 0;
         me.WitherRounds = 0;
+        me.CowedRounds = 0; // since 0.13.71: a cowed blade strikes softer, as a withered one does
         me.BurnRounds = 0;
         me.VenomRounds = 0;
         me.HuntedRounds = 0;
