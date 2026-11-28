@@ -24,6 +24,9 @@
          against the game must match it. -->
     <GameTargetFramework>net9.0</GameTargetFramework>
     <Version>$(MeridianVersion)</Version>
+    <!-- Harmony shipped with Meridian. The Android build (tools/android/make-apk.ps1) passes 2.4.3:
+         its MonoMod.Core has an ARM64 backend, 2.3.x only supports x86/x64. -->
+    <HarmonyVersion Condition="'$(HarmonyVersion)' == ''">2.3.6</HarmonyVersion>
   </PropertyGroup>
 
   <!-- The game's data folder (data_SandboxCultivation_<platform>), found automatically. -->

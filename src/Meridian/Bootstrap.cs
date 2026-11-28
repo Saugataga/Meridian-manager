@@ -20,17 +20,25 @@ public static class Bootstrap
 
         try
         {
-            MeridianPaths.Init(typeof(Bootstrap).Assembly.Location);
+            // Empty on Android: Godot loads assemblies from the APK into memory.
+            string location = typeof(Bootstrap).Assembly.Location;
+            Log.MirrorToGodot = string.IsNullOrEmpty(location);
+            MeridianPaths.Init(location);
             Log.Init();
             Log.Info($"Meridian {MeridianInfo.Version} starting ({RuntimeInformationText()})");
+            Log.Info($"Loaded from {MeridianPaths.LoadedFrom}; data folder {MeridianPaths.MeridianDir} ({MeridianPaths.DataDirSource})");
             Config.MeridianSettings.Load();
             InstallResolver();
+            if (MeridianPaths.IsPacked)
+                Loader.BundledMods.Sync();
             Run();
         }
         catch (Exception e)
         {
             // Last line of defence: never take the game down with us.
             try { Log.Error("Meridian failed to start; the game continues without mods.", e); } catch { }
+            if (Log.MirrorToGodot)
+                try { Godot.GD.PrintErr($"[Meridian] failed to start: {e}"); } catch { }
         }
     }
 
@@ -70,4 +78,21 @@ public static class MeridianInfo
 
     /// <summary>Informational version string, e.g. "0.1.0".</summary>
     public static string VersionText => $"{Version.Major}.{Version.Minor}.{Version.Build}";
+
+    private static bool? mobile;
+
+    /// <summary>True on phones and tablets (Godot's "mobile" feature): no hotkeys, no native windows.</summary>
+    public static bool IsMobile => mobile ??= DetectMobile();
+
+    private static bool DetectMobile()
+    {
+        try
+        {
+            return Godot.OS.HasFeature("mobile");
+        }
+        catch
+        {
+            return OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
+        }
+    }
 }

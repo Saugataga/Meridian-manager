@@ -11,7 +11,7 @@
   <Import Project="..\..\GameReferences.targets" />
 
   <ItemGroup>
-    <PackageReference Include="Lib.Harmony" Version="2.3.6" />
+    <PackageReference Include="Lib.Harmony" Version="$(HarmonyVersion)" />
   </ItemGroup>
 
   <!-- Dev loop: copy the build into <game>/Meridian. -->

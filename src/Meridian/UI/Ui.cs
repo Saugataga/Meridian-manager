@@ -57,6 +57,9 @@ public static class Ui
     {
         Log.Info($"[toast] {message}");
         panel?.Toast(message, kind);
+        // Mobile: the window is usually closed, so show it over the game as well.
+        if (MeridianInfo.IsMobile && !IsOpen)
+            Callable.From(() => MobileUi.ShowMessage(message, kind)).CallDeferred();
     }
 
     public static void Open() => panel?.Open();
@@ -75,17 +78,48 @@ public static class Ui
         BuiltinPages.Register();
         Callable.From(() =>
         {
+            if (MeridianInfo.IsMobile)
+            {
+                // No Home key on a phone: an always-on-top button opens the window.
+                try
+                {
+                    MobileUi.Start(Game.Root!.GetTree().Root, Toggle);
+                }
+                catch (Exception e)
+                {
+                    Log.Error("Could not create the Meridian button", e);
+                }
+            }
             try
             {
                 panel = new Panel(pages);
                 Game.Root!.GetTree().Root.AddChild(panel.Window);
-                if (MeridianSettings.Current.OpenPanelOnStart)
+                // On mobile the window covers the screen: it waits for the Meridian button.
+                if (MeridianSettings.Current.OpenPanelOnStart && !MeridianInfo.IsMobile)
                     panel.Open();
                 Log.Info($"Meridian window ready ({pages.Count} pages)");
             }
             catch (Exception e)
             {
                 Log.Error("Could not create the Meridian window", e);
+            }
+        }).CallDeferred();
+    }
+
+    /// <summary>Mobile: shows what Meridian found at start over the game (and in the window's status bar).</summary>
+    internal static void ShowStartupReport(Loader.StartupReport.Report report)
+    {
+        Callable.From(() =>
+        {
+            try
+            {
+                MobileUi.ShowReport(report.Text, report.Ok);
+                panel?.Toast(report.Ok ? "Meridian loaded; Harmony works." : "Meridian loaded with problems: see the start-up report.",
+                    report.Ok ? ToastKind.Success : ToastKind.Error);
+            }
+            catch (Exception e)
+            {
+                Log.Error("Could not show the start-up report", e);
             }
         }).CallDeferred();
     }

@@ -11,46 +11,84 @@ internal static class GameHooks
     private static object? lastWorld;
     private static object? lastPlayer;
 
+    private const string ReadyTarget = "SandboxCultivation.Main:_Ready";
+
+    /// <summary>Outcome of hooking Main._Ready with Harmony ("Hooked ..." or the error), for the start-up report.</summary>
+    internal static string ReadyHookResult { get; private set; } = "not attempted";
+    internal static bool ReadyHooked { get; private set; }
+
+    /// <summary>True when GameReady came from the Harmony postfix, false when the mobile watchdog had to step in.</summary>
+    internal static bool ReadyViaHarmony { get; private set; }
+
     public static void Install()
     {
         var harmony = new Harmony(HarmonyId);
-        Hook(harmony, "SandboxCultivation.Main:_Ready", nameof(MainReadyPostfix), "GameReady will not fire");
-        Hook(harmony, "SandboxCultivation.GameSession:Save", nameof(SavePostfix), "Events.Saved will not fire");
+        ReadyHooked = Hook(harmony, ReadyTarget, nameof(MainReadyPostfix), "GameReady will not fire", out string result);
+        ReadyHookResult = result;
+        Hook(harmony, "SandboxCultivation.GameSession:Save", nameof(SavePostfix), "Events.Saved will not fire", out _);
     }
 
-    private static void Hook(Harmony harmony, string target, string postfix, string consequence)
+    internal static void InstallFailed(Exception e)
+    {
+        ReadyHookResult = $"Harmony unavailable: {e.GetType().Name}: {e.Message}";
+        Log.Error("Could not set up Harmony; Meridian's hooks are not installed.", e);
+    }
+
+    private static bool Hook(Harmony harmony, string target, string postfix, string consequence, out string result)
     {
         try
         {
             var method = AccessTools.Method(target);
             if (method == null)
             {
-                Log.Error($"Hook target {target} not found: {consequence}. Meridian needs an update for this game version.");
-                return;
+                result = $"Hook target {target} not found";
+                Log.Error($"{result}: {consequence}. Meridian needs an update for this game version.");
+                return false;
             }
             harmony.Patch(method, postfix: new HarmonyMethod(typeof(GameHooks), postfix));
-            Log.Info($"Hooked {target}");
+            result = $"Hooked {target}";
+            Log.Info(result);
+            return true;
         }
         catch (Exception e)
         {
+            result = $"Could not hook {target}: {e.GetType().Name}: {e.Message}";
             Log.Error($"Could not hook {target}: {consequence}.", e);
+            return false;
         }
     }
 
-    private static void MainReadyPostfix()
+    private static void MainReadyPostfix() => OnGameReady(viaHarmony: true);
+
+    /// <summary>
+    /// The game's main screen is ready. Normally called by the Harmony postfix on Main._Ready; on
+    /// mobile the watchdog calls it if that postfix never runs, so the start-up report still shows.
+    /// </summary>
+    internal static void OnGameReady(bool viaHarmony)
     {
         if (Game.IsReady)
             return;
         Game.IsReady = true;
+        ReadyViaHarmony = viaHarmony;
         Game.CaptureVersion();
-        Log.Info($"Game ready: Ascension Sandbox {Game.Version}");
+        Log.Info($"Game ready: Ascension Sandbox {Game.Version}{(viaHarmony ? "" : " (detected without Harmony: the _Ready postfix did not run)")}");
 
         SceneTree tree = Game.Root!.GetTree();
         tree.ProcessFrame += OnFrame;
 
         UI.Ui.Start();
         ModLoader.GameReady();
-        WritePatchList();
+        try
+        {
+            WritePatchList();
+        }
+        catch (Exception e)
+        {
+            Log.Warn($"Could not write the patch list: {e.Message}"); // e.g. Harmony failed to load
+        }
+
+        if (MeridianInfo.IsMobile)
+            UI.Ui.ShowStartupReport(StartupReport.Build());
     }
 
     /// <summary>

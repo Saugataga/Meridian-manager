@@ -60,7 +60,17 @@ internal sealed class Panel
             MinSize = new Vector2I(780, 540),
             Theme = MeridianTheme.Build(),
         };
-        Window.ForceNative = true; // a real OS window; only settable while hidden
+        if (MeridianInfo.IsMobile)
+        {
+            // Phones have no native windows: an embedded window that covers the safe area, with
+            // its own Close button (there is no title bar and no Home key).
+            Window.MinSize = Vector2I.Zero;
+            Window.Borderless = true;
+        }
+        else
+        {
+            Window.ForceNative = true; // a real OS window; only settable while hidden
+        }
         Window.CloseRequested += Close;
         Window.WindowInput += OnWindowInput;
 
@@ -81,7 +91,14 @@ internal sealed class Panel
         heading = new Label { ThemeTypeVariation = Styles.Heading };
         headerInfo = new Label { ThemeTypeVariation = Styles.Dim, HorizontalAlignment = HorizontalAlignment.Right, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClipText = true };
         headerInfo.AddThemeFontSizeOverride("font_size", 16);
-        header.AddChild(SectionBuilder.HBox(20, heading, headerInfo));
+        HBoxContainer headerRow = SectionBuilder.HBox(20, heading, headerInfo);
+        if (MeridianInfo.IsMobile)
+        {
+            var close = new Button { Text = "Close", FocusMode = Control.FocusModeEnum.None };
+            close.Pressed += Close;
+            headerRow.AddChild(close);
+        }
+        header.AddChild(headerRow);
         root.AddChild(header);
 
         // --- Main frame ------------------------------------------------------------------------
@@ -315,6 +332,18 @@ internal sealed class Panel
 
     public void Open()
     {
+        if (MeridianInfo.IsMobile)
+        {
+            if (!placed)
+            {
+                placed = true;
+                Window.GetTree().Root.SizeChanged += FitToScreen; // rotation, split screen
+            }
+            FitToScreen();
+            Window.Show();
+            Window.GrabFocus();
+            return;
+        }
         if (!placed)
         {
             placed = true;
@@ -360,9 +389,19 @@ internal sealed class Panel
         return true;
     }
 
+    /// <summary>Mobile: the window fills the screen's safe area.</summary>
+    private void FitToScreen()
+    {
+        Viewport host = Window.GetTree().Root;
+        Vector2 size = host.GetVisibleRect().Size;
+        (float left, float top, float right, float bottom) = MobileUi.SafeInsets(host);
+        Window.Position = new Vector2I((int)left, (int)top);
+        Window.Size = new Vector2I((int)Math.Max(320, size.X - left - right), (int)Math.Max(240, size.Y - top - bottom));
+    }
+
     private void SaveRect()
     {
-        if (!Window.Visible)
+        if (!Window.Visible || MeridianInfo.IsMobile)
             return;
         MeridianSettings.Current.PanelRect = new[] { Window.Position.X, Window.Position.Y, Window.Size.X, Window.Size.Y };
         MeridianSettings.Save();
@@ -391,7 +430,7 @@ internal sealed class Panel
     public void UpdateHint()
     {
         Hotkey? key = Ui.ToggleHotkey;
-        hint.Text = key == null || key.Combo.IsNone ? "" : $"{key.Combo}: show or hide";
+        hint.Text = key == null || key.Combo.IsNone || MeridianInfo.IsMobile ? "" : $"{key.Combo}: show or hide";
     }
 
     // --- Key capture (hotkey rebinding) ---------------------------------------------------------------

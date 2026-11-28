@@ -39,7 +39,19 @@ public static class ModLoader
         SafeMode = Environment.GetEnvironmentVariable("MERIDIAN_SAFE_MODE") == "1"
             || Environment.GetCommandLineArgs().Contains("--meridian-safe");
 
-        GameHooks.Install();
+        // Mobile: notice the game becoming ready even if Harmony cannot load or patch, so the
+        // start-up report can say what went wrong.
+        if (MeridianInfo.IsMobile)
+            ReadyWatchdog.Start();
+        try
+        {
+            GameHooks.Install();
+        }
+        catch (Exception e)
+        {
+            // Install itself failed to compile or run: 0Harmony.dll missing or unusable on this runtime.
+            GameHooks.InstallFailed(e);
+        }
         UI.Ui.Init();
 
         if (SafeMode)

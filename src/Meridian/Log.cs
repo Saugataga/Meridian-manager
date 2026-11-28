@@ -13,6 +13,9 @@ public static class Log
     private static readonly object gate = new();
     private static StreamWriter? writer;
 
+    /// <summary>Also print every line to Godot's log (on Android: adb logcat, tag godot), where stdout goes nowhere.</summary>
+    internal static bool MirrorToGodot { get; set; }
+
     internal static void Init()
     {
         string path = Path.Combine(MeridianPaths.LogsDir, "meridian.log");
@@ -46,6 +49,10 @@ public static class Log
                 Console.Error.WriteLine(line);
             else
                 Console.WriteLine(line);
+        }
+        if (MirrorToGodot)
+        {
+            try { Godot.GD.Print(line); } catch { }
         }
     }
 }

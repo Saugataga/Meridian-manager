@@ -8,9 +8,29 @@ const string Usage = """
       Meridian.Patcher patch   <game folder>
       Meridian.Patcher restore <game folder>
 
+      Meridian.Patcher patch-file <SandboxCultivation.dll> <output.dll> [reference folder]
+
     patch is safe to run again at any time: after a game update it backs up the new
     game files and re-applies the hook.
+
+    patch-file patches a loose game assembly (e.g. from an Android APK) into a new file;
+    the reference folder holds the assemblies it references (default: the input's folder).
     """;
+
+if (args.Length is 3 or 4 && args[0].Equals("patch-file", StringComparison.OrdinalIgnoreCase))
+{
+    try
+    {
+        bool patched = GamePatcher.PatchFile(args[1], args[2], args.Length == 4 ? args[3] : null);
+        Console.WriteLine(patched ? $"Patched: {args[2]}" : "Already patched, nothing written.");
+        return patched ? 0 : 3;
+    }
+    catch (Exception e) when (e is PatcherException or Mono.Cecil.AssemblyResolutionException or IOException)
+    {
+        Console.Error.WriteLine($"Error: {e.Message}");
+        return 1;
+    }
+}
 
 if (args.Length != 2)
 {

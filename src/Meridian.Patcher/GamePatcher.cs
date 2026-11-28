@@ -17,11 +17,25 @@ public enum PatchState
 /// every C# game and which stays the same across game updates. The inserted code is equivalent to:
 ///
 ///   try {
-///       var alc  = AssemblyLoadContext.GetLoadContext(typeof(Main).Assembly);
-///       var path = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(typeof(Main).Assembly.Location)),
-///                               "Meridian", "Meridian.dll");
-///       alc.LoadFromAssemblyPath(path).GetType("Meridian.Bootstrap").GetMethod("Start").Invoke(null, null);
+///       Assembly game = typeof(Main).Assembly;
+///       var alc = AssemblyLoadContext.GetLoadContext(game);
+///       string loc = game.Location, path = null;
+///       if (!string.IsNullOrEmpty(loc)) {
+///           path = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(loc)), "Meridian", "Meridian.dll");
+///           if (!File.Exists(path)) {
+///               path = Path.Combine(Path.GetDirectoryName(loc), "Meridian.dll");
+///               if (!File.Exists(path)) path = null;
+///           }
+///       }
+///       Assembly meridian = path != null ? alc.LoadFromAssemblyPath(path)
+///                                        : alc.LoadFromAssemblyName(new AssemblyName("Meridian"));
+///       meridian.GetType("Meridian.Bootstrap").GetMethod("Start").Invoke(null, null);
 ///   } catch { }
+///
+/// On desktop the game assembly is a real file and Meridian sits in &lt;game&gt;/Meridian. On Android,
+/// Godot loads assemblies from memory (Assembly.Location is empty) through a Mono preload hook that
+/// reads res://.godot/mono/publish/&lt;arch&gt;/&lt;name&gt;.dll, so Meridian is loaded by name from that
+/// same folder (see Godot's modules/mono/mono_gd/gd_mono.cpp, load_assembly_from_pck).
 ///
 /// Everything is late-bound and wrapped in try/catch, so a missing or broken Meridian can never stop
 /// the game from starting. Meridian is loaded into the same load context as the game, so mods see
@@ -35,9 +49,12 @@ public static class GamePatcher
     private const string EntryType = "GodotPlugins.Game.Main";
     private const string EntryMethod = "InitializeFromGameProject";
 
-    public static PatchState GetState(GameInstall game)
+    public static PatchState GetState(GameInstall game) => GetState(game.GameAssemblyPath, game.DataDir);
+
+    /// <summary>State of a game assembly file; <paramref name="referenceDir"/> holds its dependencies (default: its own folder).</summary>
+    public static PatchState GetState(string assemblyPath, string? referenceDir = null)
     {
-        using var module = ReadModule(game, game.GameAssemblyPath);
+        using var module = ReadModule(referenceDir ?? DirOf(assemblyPath), new MemoryStream(File.ReadAllBytes(assemblyPath)));
         return IsPatched(module) ? PatchState.Patched : PatchState.Unpatched;
     }
 
@@ -45,19 +62,11 @@ public static class GamePatcher
     public static bool Patch(GameInstall game)
     {
         byte[] original = File.ReadAllBytes(game.GameAssemblyPath);
-
-        using (var probe = ReadModule(game, new MemoryStream(original)))
-        {
-            if (IsPatched(probe))
-                return false;
-        }
+        byte[]? patched = PatchBytes(original, game.DataDir);
+        if (patched == null)
+            return false;
 
         EnsureWritable(game);
-
-        using var module = ReadModule(game, new MemoryStream(original));
-        Inject(module);
-        var patched = new MemoryStream();
-        module.Write(patched);
 
         // The file on disk is the game's own, unpatched build (fresh install or a game update):
         // it becomes the backup that Restore puts back.
@@ -66,7 +75,7 @@ public static class GamePatcher
         string temp = game.GameAssemblyPath + ".meridian-tmp";
         try
         {
-            File.WriteAllBytes(temp, patched.ToArray());
+            File.WriteAllBytes(temp, patched);
             File.Move(temp, game.GameAssemblyPath, overwrite: true);
         }
         finally
@@ -76,6 +85,38 @@ public static class GamePatcher
         }
         return true;
     }
+
+    /// <summary>
+    /// Patches a loose game assembly (e.g. one taken out of an Android APK) and writes the result to
+    /// <paramref name="outputPath"/>. <paramref name="referenceDir"/> holds the assemblies it references
+    /// (default: the input's folder). Returns false, writing nothing, if the input is already patched.
+    /// </summary>
+    public static bool PatchFile(string inputPath, string outputPath, string? referenceDir = null)
+    {
+        byte[]? patched = PatchBytes(File.ReadAllBytes(inputPath), referenceDir ?? DirOf(inputPath));
+        if (patched == null)
+            return false;
+        File.WriteAllBytes(outputPath, patched);
+        return true;
+    }
+
+    /// <summary>Returns the patched assembly, or null if <paramref name="original"/> is already patched.</summary>
+    public static byte[]? PatchBytes(byte[] original, string referenceDir)
+    {
+        using (var probe = ReadModule(referenceDir, new MemoryStream(original)))
+        {
+            if (IsPatched(probe))
+                return null;
+        }
+
+        using var module = ReadModule(referenceDir, new MemoryStream(original));
+        Inject(module);
+        var patched = new MemoryStream();
+        module.Write(patched);
+        return patched.ToArray();
+    }
+
+    private static string DirOf(string path) => Path.GetDirectoryName(Path.GetFullPath(path))!;
 
     /// <summary>Fails early, with a clear message, when the game (or anything else) holds the assembly open.</summary>
     private static void EnsureWritable(GameInstall game)
@@ -103,16 +144,13 @@ public static class GamePatcher
         return true;
     }
 
-    private static ModuleDefinition ReadModule(GameInstall game, string path) =>
-        ReadModule(game, new MemoryStream(File.ReadAllBytes(path)));
-
     /// <summary>Reads a game assembly, resolving its references from the game's own data folder.</summary>
-    private static ModuleDefinition ReadModule(GameInstall game, Stream stream)
+    private static ModuleDefinition ReadModule(string referenceDir, Stream stream)
     {
         var resolver = new DefaultAssemblyResolver();
         foreach (string dir in resolver.GetSearchDirectories())
             resolver.RemoveSearchDirectory(dir);
-        resolver.AddSearchDirectory(game.DataDir);
+        resolver.AddSearchDirectory(referenceDir);
         return ModuleDefinition.ReadModule(stream, new ReaderParameters { ReadSymbols = false, InMemory = true, AssemblyResolver = resolver });
     }
 
@@ -143,28 +181,78 @@ public static class GamePatcher
             i.OpCode == OpCodes.Call && i.Operand is MethodReference m && m.Name == "LookupScriptsInAssembly");
         Instruction insertBefore = lookup?.Next ?? body.Instructions[0];
 
+        var game = new VariableDefinition(refs.Assembly);
+        var alc = new VariableDefinition(refs.LoadContext);
+        var loc = new VariableDefinition(module.TypeSystem.String);
+        var path = new VariableDefinition(module.TypeSystem.String);
+        foreach (VariableDefinition v in new[] { game, alc, loc, path })
+            body.Variables.Add(v);
+        body.InitLocals = true;
+
+        Instruction load = il.Create(OpCodes.Ldloc, path);
+        Instruction byName = il.Create(OpCodes.Ldloc, alc);
+        Instruction start = il.Create(OpCodes.Ldstr, Marker);
+
         var code = new List<Instruction>
         {
-            // alc = AssemblyLoadContext.GetLoadContext(typeof(Main).Assembly)
+            // game = typeof(Main).Assembly; alc = AssemblyLoadContext.GetLoadContext(game); loc = game.Location; path = null
             il.Create(OpCodes.Ldtoken, entryType),
             il.Create(OpCodes.Call, refs.GetTypeFromHandle),
             il.Create(OpCodes.Callvirt, refs.TypeGetAssembly),
+            il.Create(OpCodes.Stloc, game),
+            il.Create(OpCodes.Ldloc, game),
             il.Create(OpCodes.Call, refs.GetLoadContext),
-
-            // path = Path.Combine(GetDirectoryName(GetDirectoryName(typeof(Main).Assembly.Location)), "Meridian", "Meridian.dll")
-            il.Create(OpCodes.Ldtoken, entryType),
-            il.Create(OpCodes.Call, refs.GetTypeFromHandle),
-            il.Create(OpCodes.Callvirt, refs.TypeGetAssembly),
+            il.Create(OpCodes.Stloc, alc),
+            il.Create(OpCodes.Ldloc, game),
             il.Create(OpCodes.Callvirt, refs.AssemblyGetLocation),
+            il.Create(OpCodes.Stloc, loc),
+            il.Create(OpCodes.Ldnull),
+            il.Create(OpCodes.Stloc, path),
+
+            // if (!string.IsNullOrEmpty(loc)) {
+            il.Create(OpCodes.Ldloc, loc),
+            il.Create(OpCodes.Call, refs.IsNullOrEmpty),
+            il.Create(OpCodes.Brtrue, load),
+
+            //   path = Path.Combine(GetDirectoryName(GetDirectoryName(loc)), "Meridian", "Meridian.dll")   (desktop: <game>/Meridian)
+            il.Create(OpCodes.Ldloc, loc),
             il.Create(OpCodes.Call, refs.GetDirectoryName),
             il.Create(OpCodes.Call, refs.GetDirectoryName),
             il.Create(OpCodes.Ldstr, "Meridian"),
             il.Create(OpCodes.Ldstr, "Meridian.dll"),
             il.Create(OpCodes.Call, refs.PathCombine3),
+            il.Create(OpCodes.Stloc, path),
+            il.Create(OpCodes.Ldloc, path),
+            il.Create(OpCodes.Call, refs.FileExists),
+            il.Create(OpCodes.Brtrue, load),
 
-            // alc.LoadFromAssemblyPath(path).GetType("Meridian.Bootstrap").GetMethod("Start").Invoke(null, null)
+            //   path = Path.Combine(GetDirectoryName(loc), "Meridian.dll"); if (!File.Exists(path)) path = null;   (next to the game assembly)
+            il.Create(OpCodes.Ldloc, loc),
+            il.Create(OpCodes.Call, refs.GetDirectoryName),
+            il.Create(OpCodes.Ldstr, "Meridian.dll"),
+            il.Create(OpCodes.Call, refs.PathCombine2),
+            il.Create(OpCodes.Stloc, path),
+            il.Create(OpCodes.Ldloc, path),
+            il.Create(OpCodes.Call, refs.FileExists),
+            il.Create(OpCodes.Brtrue, load),
+            il.Create(OpCodes.Ldnull),
+            il.Create(OpCodes.Stloc, path),
+            // }
+
+            // meridian = path != null ? alc.LoadFromAssemblyPath(path) : alc.LoadFromAssemblyName(new AssemblyName("Meridian"))
+            load,
+            il.Create(OpCodes.Brfalse, byName),
+            il.Create(OpCodes.Ldloc, alc),
+            il.Create(OpCodes.Ldloc, path),
             il.Create(OpCodes.Callvirt, refs.LoadFromAssemblyPath),
-            il.Create(OpCodes.Ldstr, Marker),
+            il.Create(OpCodes.Br, start),
+            byName,
+            il.Create(OpCodes.Ldstr, "Meridian"),
+            il.Create(OpCodes.Newobj, refs.AssemblyNameCtor),
+            il.Create(OpCodes.Callvirt, refs.LoadFromAssemblyName),
+
+            // meridian.GetType("Meridian.Bootstrap").GetMethod("Start").Invoke(null, null)
+            start,
             il.Create(OpCodes.Callvirt, refs.AssemblyGetType),
             il.Create(OpCodes.Ldstr, "Start"),
             il.Create(OpCodes.Callvirt, refs.TypeGetMethod),
@@ -197,14 +285,15 @@ public static class GamePatcher
     }
 
     /// <summary>
-    /// Framework references built against the assemblies the game already targets (System.Runtime 8.0),
+    /// Framework references built against the assemblies the game already targets (its System.Runtime),
     /// never against whatever runtime the patcher itself happens to run on.
     /// </summary>
     private sealed class References
     {
-        public readonly TypeReference Exception;
+        public readonly TypeReference Exception, Assembly, LoadContext;
         public readonly MethodReference GetTypeFromHandle, TypeGetAssembly, AssemblyGetLocation, GetLoadContext,
-            GetDirectoryName, PathCombine3, LoadFromAssemblyPath, AssemblyGetType, TypeGetMethod, MethodBaseInvoke;
+            GetDirectoryName, PathCombine2, PathCombine3, FileExists, IsNullOrEmpty, LoadFromAssemblyPath,
+            LoadFromAssemblyName, AssemblyNameCtor, AssemblyGetType, TypeGetMethod, MethodBaseInvoke;
 
         public References(ModuleDefinition module)
         {
@@ -220,11 +309,15 @@ public static class GamePatcher
             TypeReference handle = T("System", "RuntimeTypeHandle", runtime);
             handle.IsValueType = true;
             TypeReference assembly = T("System.Reflection", "Assembly", runtime);
+            TypeReference assemblyName = T("System.Reflection", "AssemblyName", runtime);
             TypeReference methodInfo = T("System.Reflection", "MethodInfo", runtime);
             TypeReference methodBase = T("System.Reflection", "MethodBase", runtime);
             TypeReference path = T("System.IO", "Path", runtime);
+            TypeReference file = T("System.IO", "File", runtime);
             TypeReference alc = T("System.Runtime.Loader", "AssemblyLoadContext", loader);
             Exception = T("System", "Exception", runtime);
+            Assembly = module.ImportReference(assembly);
+            LoadContext = module.ImportReference(alc);
 
             MethodReference M(TypeReference owner, string name, TypeReference ret, bool instance, params TypeReference[] args)
             {
@@ -239,8 +332,13 @@ public static class GamePatcher
             AssemblyGetLocation = M(assembly, "get_Location", ts.String, true);
             GetLoadContext = M(alc, "GetLoadContext", alc, false, assembly);
             GetDirectoryName = M(path, "GetDirectoryName", ts.String, false, ts.String);
+            PathCombine2 = M(path, "Combine", ts.String, false, ts.String, ts.String);
             PathCombine3 = M(path, "Combine", ts.String, false, ts.String, ts.String, ts.String);
+            FileExists = M(file, "Exists", ts.Boolean, false, ts.String);
+            IsNullOrEmpty = M(ts.String, "IsNullOrEmpty", ts.Boolean, false, ts.String);
             LoadFromAssemblyPath = M(alc, "LoadFromAssemblyPath", assembly, true, ts.String);
+            LoadFromAssemblyName = M(alc, "LoadFromAssemblyName", assembly, true, assemblyName);
+            AssemblyNameCtor = M(assemblyName, ".ctor", ts.Void, true, ts.String);
             AssemblyGetType = M(assembly, "GetType", type, true, ts.String);
             TypeGetMethod = M(type, "GetMethod", methodInfo, true, ts.String);
             MethodBaseInvoke = M(methodBase, "Invoke", ts.Object, true, ts.Object, new ArrayType(ts.Object));

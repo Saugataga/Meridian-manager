@@ -5,3 +5,10 @@ obj/
 *.user
 GamePath.user.props
 artifacts/
+__pycache__/
+*.pyc
+# Android builds: APKs, keystores and build outputs stay outside the repo
+*.apk
+*.idsig
+*.keystore
+*.jks
