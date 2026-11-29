@@ -47,6 +47,13 @@ public sealed class HeavenDefierMod : Mod
             Ui.Toast(n == 0 ? "Every Dao is already mastered." : $"Mastered {n} Dao(s).", ToastKind.Success);
         }), Group);
 
+        Hotkeys.Register("meridian.heavendefier.reset-switches", "Reset all switches", KeyCombo.None, () =>
+        {
+            int changed = Settings.ResetSwitches();
+            Save();
+            Ui.Toast(changed == 0 ? "Every switch already follows the game's own way." : $"All switches reset: {changed} back to the game's own way.", ToastKind.Success);
+        }, Group);
+
         Hotkeys.Register("meridian.heavendefier.perfect-tempering", "Turn perfect tempering on / off", KeyCombo.None, () =>
             Set(() => Settings.PerfectTempering = !Settings.PerfectTempering,
                 $"Perfect tempering {(Settings.PerfectTempering ? "off" : "on")}"), Group);
