@@ -177,12 +177,9 @@ internal sealed class RemakingPage : IPage
             Ui.Toast($"The {d.Name} closes a path {c.FullName} walks.", ToastKind.Warning);
             return;
         }
-        PhysiqueDef before = c.BornPhysique;
         w.ForgedPhysiques = w.ForgedPhysiques.Append(d).ToList(); // registers it with the game, as forging does
-        Constitutions.Become(w, c, d.Id);
-        c.Attributes.Add("Charm", d.Charm - before.Charm); // Become leaves Charm to the caller, as forging does
+        Features.RemakingFeature.BecomeInFull(w, c, d);
         PhysiqueCompose.Discover(c, d.Id);
-        MethodTraits.Refresh(w, c);
         Ui.Toast($"{c.FullName}'s flesh is remade as the {d.Name}.", ToastKind.Success);
     }
 
@@ -383,6 +380,8 @@ internal sealed class RemakingPage : IPage
         c.FoundedLine = line;
         c.Bloodline = line.Name;
         c.BloodlinePurity = 100.0;
+        c.Deeds[Features.RemakingFeature.BloodDeed] = 1; // its attributes raise their own cap (RemakingFeature)
+        MethodTraits.Refresh(w, c); // moves the cap before the blood's attributes are given
         RecomputeBlood!(c);
         Ui.Toast($"{c.FullName} founds the {line.Name}: {line.Gift}.", ToastKind.Success);
     }
