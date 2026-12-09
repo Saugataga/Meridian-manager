@@ -35,10 +35,20 @@ internal static class ArtPriceFeature
     public static void Install(Harmony harmony)
     {
         Hooks.Patch(harmony, ForbiddenFeature, "Cultivation.Sim.Arts.ArtMastery:PayPrice", typeof(ArtPriceFeature), prefix: nameof(PayPricePrefix));
+        // Since 0.13.91 an art whose price can't be paid (no root to wear, no limb...) can't be made either.
+        Hooks.Patch(harmony, ForbiddenFeature, "Cultivation.Sim.Arts.ForbiddenPrices:CannotPay", typeof(ArtPriceFeature), prefix: nameof(CannotPayPrefix));
 
         Hooks.Patch(harmony, DemonicFeature, "Cultivation.Sim.Characters.Karma:ChangeExact", typeof(ArtPriceFeature), prefix: nameof(KarmaPrefix));
         Hooks.Patch(harmony, DemonicFeature, "Cultivation.Sim.Characters.Karma:Infamy", typeof(ArtPriceFeature), prefix: nameof(InfamyPrefix));
         Hooks.Patch(harmony, DemonicFeature, "Cultivation.Sim.Arts.Demonic:Yearly", typeof(ArtPriceFeature), prefix: nameof(YearlyPrefix), postfix: nameof(YearlyPostfix));
+    }
+
+    private static bool CannotPayPrefix(Character c, ref string? __result)
+    {
+        if (!S.NoForbiddenPrice || !HeavenDefierMod.IsPlayer(c))
+            return true;
+        __result = null;
+        return false;
     }
 
     private static bool PayPricePrefix(Character c, Technique t, ref string __result)

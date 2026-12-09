@@ -9,6 +9,7 @@ public sealed partial class Settings
     // Dao
     public double DaoSpeed { get; set; } = 1;
     public bool InstantDao { get; set; }
+    public bool UnboundDevotion { get; set; }
 
     // Arts
     public bool PerfectTempering { get; set; }

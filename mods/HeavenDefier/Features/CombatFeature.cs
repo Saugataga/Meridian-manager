@@ -207,6 +207,8 @@ internal static class CombatFeature
         f.PerfectionUsed = false;
         if (f.DomainRounds == 0)
             f.DomainUsed = false;
+        if (f.ImageRounds == 0) // the Dharma Image, once a fight (0.13.91)
+            f.ImageUsed = false;
     }
 
     private static void RoundReady(CombatSession __instance)
@@ -261,7 +263,7 @@ internal static class CombatFeature
             return;
         foreach (Combatant f in __instance.Fighters)
         {
-            if (f.Side == me.Side || !f.Fled || f.Down || f.FromVessel)
+            if (f.Side == me.Side || !f.Fled || f.Down || f.FromVessel || f.Summoned.HasValue) // a summon fading is no flight (0.13.91)
                 continue;
             f.Fled = false;
             __instance.Lines.Add(new CombatLine(f.C.FullName + " tries to break away, but there is no way out.", CombatLineKind.Miss));
@@ -277,7 +279,7 @@ internal static class CombatFeature
     /// </summary>
     private static bool EpiphanyPrefix(World world, CombatSession s, Combatant c)
     {
-        if (!S.CombatEpiphany || !IsPlayer(c) || s.Spar || c.EpiphanyDone || c.Out || c.C.IsBeast)
+        if (!S.CombatEpiphany || !IsPlayer(c) || s.Spar || c.EpiphanyDone || c.Out || c.C.SummonedBy.HasValue)
             return true;
         c.EpiphanyDone = true;
         c.EpiphanyRounds = BattleEpiphany.Rounds;
@@ -404,20 +406,18 @@ internal static class CombatFeature
     {
         SurvivalFeature.HealFully(me.C);
         Refill(me);
-        me.Stunned = 0;
-        me.SealedRounds = 0;
-        me.SealedPath = null;
         me.BoundRounds = 0;
-        me.RootedRounds = 0;
-        me.SlowRounds = 0;
-        me.DreadRounds = 0;
-        me.OffBalanceRounds = 0;
-        me.WitherRounds = 0;
         me.CowedRounds = 0; // since 0.13.71: a cowed blade strikes softer, as a withered one does
-        me.BurnRounds = 0;
-        me.VenomRounds = 0;
-        me.HuntedRounds = 0;
+        // Since 0.13.90 timed states are layers, one list per kind: clear the harmful kinds, keep the boons.
+        foreach (StateKind k in Harmful)
+            me.Clear(k);
     }
+
+    private static readonly StateKind[] Harmful =
+    {
+        StateKind.Stun, StateKind.Sealed, StateKind.Root, StateKind.Slow, StateKind.Dread, StateKind.OffBalance,
+        StateKind.Wither, StateKind.Burn, StateKind.Venom, StateKind.Hunted, StateKind.Exposed, StateKind.Sunder,
+    };
 
     public static void RefillQi(Combatant me) => Refill(me);
 }

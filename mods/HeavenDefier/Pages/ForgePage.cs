@@ -48,7 +48,7 @@ internal sealed class ForgePage : IPage
 
     private static int craft, form, slot, serves, element, aim;
     private static int grade = 7;
-    private static bool masterpiece = true, learn = true;
+    private static bool masterpiece = true, learn = true, tempered;
     private static int maker; // 0 you, 1 none
     private static string pieceName = "";
 
@@ -98,6 +98,8 @@ internal sealed class ForgePage : IPage
                 AimList.Select(t => Fields.Spaced(t)).Prepend("Its usual one").ToArray(), () => aim, i => aim = i)
             .Toggle("Masterpiece", "Finished as a masterpiece: perfect work, every virtue half again as strong, and a name of its own. Off: made at the quality chosen on the Items page.",
                 () => masterpiece, v => masterpiece = v)
+            .Toggle("Heaven-tempered", "As if it had stood through heaven's tribulation over the work: a masterpiece, every virtue ×1.2 more, and heaven's name on it. No lightning falls.",
+                () => tempered, v => tempered = v)
             .Choice("Maker's seal", "Whose name it bears.", new[] { "The one it is made for", "None, a relic of a bygone age" }, () => maker, i => maker = i)
             .Toggle("Learn the recipe", "The design is also written into the memory of the one it is made for, so they can craft it again in the game.",
                 () => learn, v => learn = v)
@@ -145,9 +147,16 @@ internal sealed class ForgePage : IPage
         if (!string.IsNullOrWhiteSpace(pieceName))
             design.Name = CraftingRules.DistinctName(w, pieceName.Trim(), c);
 
-        Item item = CraftingRules.MakeItem(design, masterpiece ? 1.0 : ItemEdits.Quality, creator);
-        if (masterpiece)
+        Item item = CraftingRules.MakeItem(design, masterpiece || tempered ? 1.0 : ItemEdits.Quality, creator);
+        if (masterpiece || tempered)
             Masterpieces.Make(rng, item, maker == 0 ? c.FullName : null);
+        if (tempered)
+        {
+            foreach (Effect e in item.Effects)
+                e.Magnitude = Math.Round(e.Magnitude * 1.2, 1);
+            item.Name = "Heaven-Tempered " + item.Name;
+            item.HeavenTempered = true;
+        }
         Inventory.Add(w, c.Inventory, item);
         if (learn)
             c.KnownDesigns.Add(design.Id);

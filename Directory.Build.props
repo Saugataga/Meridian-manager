@@ -18,7 +18,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Deterministic>true</Deterministic>
-    <MeridianVersion>0.3.0</MeridianVersion>
+    <MeridianVersion>0.3.1</MeridianVersion>
     <!-- The .NET version the game runs on (tfm in data_*/SandboxCultivation.runtimeconfig.json).
          Ascension Sandbox moved from net8.0 to net9.0 in 0.13.71. Meridian and mods that compile
          against the game must match it. -->

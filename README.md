@@ -2,7 +2,7 @@
 
 A mod loader for **Ascension Sandbox**, with **Heaven Defier**, a trainer built on it, and **Meridian Manager**, a desktop app that installs and updates everything.
 
-Current version **0.3.0**. Works on Ascension Sandbox **0.13.71 and newer** (tested on 0.13.80). Windows.
+Current version **0.3.1**. Works on Ascension Sandbox **0.13.71 and newer** (tested on 0.13.91). Windows.
 
 - [Install](#install)
 - [Heaven Defier: every page](#heaven-defier-every-page)
@@ -22,7 +22,7 @@ After a game update, open the Manager and press **Repair**. Your mods and settin
 
 To remove everything, press **Uninstall** in the Manager: the game's original file is put back.
 
-Meridian 0.3.0 needs game 0.13.71 or newer (the game moved to .NET 9 there). For an older game, use Meridian 0.2.0.
+Meridian 0.3.x needs game 0.13.71 or newer (the game moved to .NET 9 there). For an older game, use Meridian 0.2.0.
 
 ## How it works
 
@@ -30,7 +30,7 @@ Meridian 0.3.0 needs game 0.13.71 or newer (the game moved to .NET 9 there). For
 
 The Meridian window is drawn with the game's own theme, so it looks like part of the game.
 
-**Heaven Defier** is single-player only. Its switches (speeds, undying, masterpieces...) affect only your own character. Its edits (set, add, learn, make...) act on whoever the pages are editing: you, or any person you pick with **Choose…** at the top of the window.
+**Heaven Defier** is single-player only. Its switches (speeds, undying, masterpieces...) affect only your own character, and **Reset all switches** under the tabs puts them all back to the game's own way. Its edits (set, add, learn, make...) act on whoever the pages are editing: you, or any person you pick with **Choose…** at the top of the window.
 
 ## Heaven Defier: every page
 
@@ -61,6 +61,7 @@ What birth gave.
 - **Cultivating:** cultivation speed ×1 to ×100, sure breakthroughs, heavenly realms (every realm of Heavenly quality)
 - **Enlightenment:** become enlightened now, one that never fades, one that comes more often
 - **Advance:** next stage, fill to the bottleneck, break through
+- **Core and image:** choose your golden core (any of the twenty, Primordial and Space-Time included), set your Dharma Image stage
 
 ### Three Bodies
 - **Cultivating the three:** the other two paths alongside, sure Three as One
@@ -74,6 +75,7 @@ The paths beyond Golden Immortal.
 
 ### Dao
 - Insight speed ×1 to ×100, instant insight
+- **Devotion:** unbound devotion (a vow to one dao no longer holds the others at 20), unswear the vow
 - Master one Dao, or all twenty-six
 
 ### Arts
@@ -101,7 +103,7 @@ The paths beyond Golden Immortal.
 - **The bag:** see and remove what is carried
 
 ### Heaven's Forge
-- **Made to order:** choose the piece (weapon, armour, accessory, crafting tool, pill, poison, talisman, formation disk, puppet), its grade, weapon form, slot, served craft, element and main virtue. The game's own master designer works it out and it arrives as a masterpiece, with no skill, materials, abode or time needed. Learn the recipe, choose whose seal it bears, name it.
+- **Made to order:** choose the piece (weapon, armour, accessory, crafting tool, pill, poison, talisman, formation disk, puppet), its grade, weapon form, slot, served craft, element and main virtue. The game's own master designer works it out and it arrives as a masterpiece, with no skill, materials, abode or time needed. Learn the recipe, choose whose seal it bears, name it. Or make it heaven-tempered, as if it had come through heaven's tribulation.
 - **Spirit flames:** any grade from Yellow to Primordial, up to three natures, any quality and name. Take one into the body, remake the flame you hold, set one burning in the wild, take any wild flame with no trial, or put yours out.
 
 ### Bonds
@@ -112,7 +114,7 @@ The paths beyond Golden Immortal.
 ### Standing
 - **Rank:** set any rank in a sect or clan
 - **Contribution:** contribution points
-- **Treasury:** spirit stones, prestige, mandate
+- **Treasury:** spirit stones, prestige, mandate, face
 - **Join:** join any sect or clan, and as what
 - **In the sect:** trials without realm, more contribution earned, free exchange
 
@@ -120,6 +122,7 @@ The paths beyond Golden Immortal.
 - The odds of rare events (the grandpa in the ring, arranged marriages and the rest), or back to the game's odds
 - The ring, again
 - Make one happen now
+- **Deeds across lives:** grant any deed, or all of them, to open every new start on the fate screen; forget one again
 
 ### Minigames
 - Perfect results in every minigame, or skip to the result

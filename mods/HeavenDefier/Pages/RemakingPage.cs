@@ -189,7 +189,7 @@ internal sealed class RemakingPage : IPage
     private static string bloodName = "";
 
     /// <summary>Bloodlines.Recompute is internal: the step that moves attributes as the blood changes.</summary>
-    private static readonly Action<Character>? RecomputeBlood = MakeRecompute();
+    internal static readonly Action<Character>? RecomputeBlood = MakeRecompute();
 
     private static Action<Character>? MakeRecompute()
     {

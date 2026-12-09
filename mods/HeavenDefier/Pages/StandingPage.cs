@@ -58,7 +58,10 @@ internal sealed class StandingPage : IPage
                 v => OnFaction((_, f) => f.Prestige = (int)v))
             .Number("Mandate", "The record of the leader's rule, from -50 to 50. It adds to the elders' approval; low approval brings risings against the leader.", -50, 50,
                 () => Faction()?.Mandate ?? 0,
-                v => OnFaction((_, f) => f.Mandate = (int)v));
+                v => OnFaction((_, f) => f.Mandate = (int)v))
+            .Number("Face", "How the world regards the house, from -500 to 1,000. Creed and deeds move it; it weighs on wars, and a war without cause costs it.", -500, 1000,
+                () => Faction()?.Face ?? 0,
+                v => OnFaction((_, f) => f.Face = (int)v), ("+100", 100));
 
         page.Section("Join", "Through the game's own joining: any other sect or clan is left first, and contribution starts again from nothing. Entrance trials and gates are not asked.").RequiresJourney()
             .Choice("Join as", ClanNames, RankNames, () => joinRank, i => joinRank = i)

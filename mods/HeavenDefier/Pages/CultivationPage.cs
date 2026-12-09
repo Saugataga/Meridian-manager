@@ -1,4 +1,5 @@
 using Cultivation.Sim.Characters;
+using Cultivation.Sim.Combat;
 using Cultivation.Sim.Cultivation;
 using Cultivation.Sim.Systems;
 using Cultivation.Sim.Worlds;
@@ -87,6 +88,21 @@ internal sealed class CultivationPage : IPage
                 }))
             .Unavailable(Hooks.Why(CultivationFeature.AdvanceFeature));
 
+        page.Section("Core and image", "The golden core formed at Golden Core, and the Dharma Image that rises behind a cultivator from Deity Transformation. Set as the game would have formed them.").RequiresJourney()
+            .Text(() => Target.Current is { } c ? CoreLine(c) : "")
+            .ChoiceAction("Golden core", "Its kind, with the gifts the game gives it (shown on the Character tab). Needs a Qi cultivator at Golden Core or above. The quality the core was formed at is kept.",
+                CoreKinds.All.Select(k => k.Name).ToArray(), "Form it", i => Fields.OnTarget((w, c) =>
+                {
+                    string? why = CoreFeature.SetCore(w, c, CoreKinds.All[i].Kind);
+                    Ui.Toast(why ?? $"{c.FullName} holds a {CoreKinds.NameOf(c)}.", why == null ? ToastKind.Success : ToastKind.Warning);
+                }))
+            .ChoiceAction("Dharma Image", "Its stage, from the first to the peak. Needs Deity Transformation or above.",
+                Enumerable.Range(0, 5).Select(DharmaImages.StageName).ToArray(), "Set", i => Fields.OnTarget((w, c) =>
+                {
+                    string? why = CoreFeature.SetDharma(c, i);
+                    Ui.Toast(why ?? $"{c.FullName}'s Dharma Image stands at {DharmaImages.StageName(i)}.", why == null ? ToastKind.Success : ToastKind.Warning);
+                }));
+
         page.Section("Where they stand")
             .Text(() => Target.Current is { } c ? Standing(c) : "Continue or load a journey to see cultivation.")
             .Meters(() => Target.Current is { } c
@@ -95,6 +111,13 @@ internal sealed class CultivationPage : IPage
                     p.State.Qi, Math.Max(1, p.State.QiRequired),
                     $"{p.State.TitleOn(p.Path)}  {p.State.Qi:N0} / {p.State.QiRequired:N0}")).ToList()
                 : Array.Empty<Meter>(), columns: 2, emptyText: "");
+    }
+
+    private static string CoreLine(Character c)
+    {
+        string core = c.CoreQuality > 0 ? $"Core: {CoreKinds.NameOf(c)}, quality {c.CoreQuality:P0}." : "No golden core formed.";
+        string image = DharmaImages.Has(c) ? $" Dharma Image: {DharmaImages.StageName(DharmaImages.Stage(c))}." : "";
+        return core + image;
     }
 
     private static string Standing(Character c)

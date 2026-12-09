@@ -1,7 +1,7 @@
 {
   "id": "meridian.heavendefier",
   "name": "Heaven Defier",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": "Meridian",
   "description": "The trainer: Dao, perfect tempering, masterpieces, Saint professions and more. Affects your character only.",
   "assembly": "HeavenDefier.dll",

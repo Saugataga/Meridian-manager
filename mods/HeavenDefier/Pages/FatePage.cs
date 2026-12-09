@@ -1,3 +1,4 @@
+using Cultivation.Sim.Systems;
 using HeavenDefier.Features;
 using Meridian;
 using Meridian.UI;
@@ -79,5 +80,35 @@ internal sealed class FatePage : IPage
                         Ui.Toast(why, ToastKind.Warning);
                 },
                 "Nothing on this page can come about here and now.");
+
+        page.Section("Deeds across lives", "The game's deeds: kept from one life to the next, on its Deeds page, and they open new starts on the fate screen (beginning as a cultivator or at Foundation Building, choosing where you are born, new origins, Fate's favour points, older and larger worlds). "
+                + "Granted here into the game's own record, for every life after; the next new journey sees them.")
+            .Text(() => DeedsFeature.Why ?? $"Earned: {DeedsFeature.EarnedCount} of {DeedsFeature.All.Count}.")
+            .Button("Every deed", "Grants them all, the hidden ones too: every new start opens.", "Grant all", () =>
+            {
+                int n = DeedsFeature.GrantAll();
+                Ui.Toast(n == 0 ? "Every deed is already earned." : $"Granted {n} deed(s). Every new start is open.", ToastKind.Success);
+            })
+            .Unavailable(DeedsFeature.Why)
+            .Items(() => DeedsFeature.All
+                    .Select(d => new ListItem(d.Id, $"{d.Name}{(DeedsFeature.Earned(d.Id) ? "  (earned)" : "")}", Upper(d.Earn) + (d.Hidden ? ". A hidden deed." : ".")))
+                    .ToList(), "Grant / forget",
+                id =>
+                {
+                    string name = DeedBook.Get(id)?.Name ?? id;
+                    if (DeedsFeature.Earned(id))
+                    {
+                        DeedsFeature.Forget(id);
+                        Ui.Toast($"Forgot the deed {name}.", ToastKind.Info);
+                    }
+                    else
+                    {
+                        DeedsFeature.Grant(id);
+                        Ui.Toast($"Granted the deed {name}.", ToastKind.Success);
+                    }
+                },
+                "");
     }
+
+    private static string Upper(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 }
