@@ -231,8 +231,8 @@ internal static class StandingFeature
         Faction? f = world.FactionOf(p);
         if (f == null || !SectRanks.Earned(f) || p.Rank == FactionRank.Leader || f.AncestorId == p.Id || SectRanks.Next(p.Rank) is not { } next)
             return true; // the game's own answers
-        if (p.LocationId != f.HomeLocationId)
-            __result = "The Hall of Trials is at the sect's home.";
+        if (!FactionSystem.AtSeat(world, f, p)) // the home, or the house's seat above the clouds
+            __result = "The Hall of Trials is " + FactionSystem.SeatWords(world, f, p) + ".";
         else if (p.Deeds.TryGetValue($"rank_trial_{f.Id}", out int year) && world.Date.Year - year < 1)
             __result = "You failed a trial this year: the hall will not test you again until next year.";
         else
@@ -249,11 +249,13 @@ internal static class StandingFeature
         if (!S.FreeRankTrials || !world.IsPlayer(p))
             return true;
         Faction? f = world.FactionOf(p);
-        if (f == null || !SectRanks.Earned(f) || f.LeaderId == p.Id || p.Rank < FactionRank.Elder
-            || world.Find(f.LeaderId) is not { Alive: true } leader || world.IsPlayer(leader))
+        // Since 0.13.91 clans may ask too, and one below Elder who outmatches the leader.
+        if (f == null || f.LeaderId == p.Id
+            || world.Find(f.LeaderId) is not { Alive: true } leader || world.IsPlayer(leader)
+            || (p.Rank < FactionRank.Elder && !SectRanks.Outmatches(world, p, leader)))
             return true;
-        if (p.LocationId != f.HomeLocationId)
-            __result = "Ask for an audience at the sect's home.";
+        if (!FactionSystem.AtSeat(world, f, p))
+            __result = "Ask for an audience " + FactionSystem.SeatWords(world, f, p) + ".";
         else if (p.Deeds.TryGetValue($"rank_leader_{f.Id}", out int year) && world.Date.Year - year < 3)
             __result = $"You asked in year {year}: wait until year {year + 3} before asking again.";
         else

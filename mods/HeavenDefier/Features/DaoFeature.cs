@@ -12,6 +12,7 @@ internal static class DaoFeature
 {
     public const string SpeedFeature = "dao.speed";
     public const string InstantFeature = "dao.instant";
+    public const string DevotionFeature = "dao.devotion";
 
     /// <summary>A Dao is mastered at 100 (the game averages five concept levels, each capped at 100).</summary>
     public const double Max = 100;
@@ -22,6 +23,8 @@ internal static class DaoFeature
     {
         Hooks.Patch(harmony, SpeedFeature, "Cultivation.Sim.Characters.Character:GainDao", typeof(DaoFeature), prefix: nameof(GainDaoPrefix));
         Hooks.Patch(harmony, InstantFeature, "Cultivation.Sim.Characters.Character:GainDao", typeof(DaoFeature), postfix: nameof(GainDaoPostfix));
+        // Since 0.13.91: a vow to one dao holds every other at 20 insight (Devotion.Ceiling).
+        Hooks.Patch(harmony, DevotionFeature, "Cultivation.Sim.Systems.Devotion:Ceiling", typeof(DaoFeature), postfix: nameof(CeilingPostfix));
     }
 
     private static void GainDaoPrefix(Character __instance, ref double amount)
@@ -41,7 +44,30 @@ internal static class DaoFeature
     /// Raises every concept of a Dao to 100 through the game's own AddDao, so its follow-ups
     /// (stage milestones, the averaged Dao level) happen exactly as they would naturally.
     /// </summary>
-    public static void Master(Character c, DaoPath path) => c.AddDao(path, 10_000);
+    public static void Master(Character c, DaoPath path)
+    {
+        lifting = true; // a vow sworn to another dao would hold this one at 20
+        try { c.AddDao(path, 10_000); }
+        finally { lifting = false; }
+    }
+
+    [ThreadStatic] private static bool lifting;
+
+    /// <summary>The other daos of a devoted character grow to 100 again: while mastering from the pages, and for the player under the switch.</summary>
+    private static void CeilingPostfix(Character c, DaoPath dao, ref double __result)
+    {
+        if (c.DevotedDao is { } vowed && vowed != dao && (lifting || (HeavenDefierMod.Settings.UnboundDevotion && HeavenDefierMod.IsPlayer(c))))
+            __result = Math.Max(__result, Max);
+    }
+
+    /// <summary>Unswears a vow to one dao: the game says it never can be. Returns the dao it was sworn to.</summary>
+    public static DaoPath? BreakVow(Character c)
+    {
+        DaoPath? was = c.DevotedDao;
+        c.DevotedDao = null;
+        c.DevotionShares = null;
+        return was;
+    }
 
     public static int MasterAll(Character c)
     {

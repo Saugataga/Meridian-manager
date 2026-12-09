@@ -6,6 +6,15 @@
     <AssemblyName>MeridianManager</AssemblyName>
     <RootNamespace>Meridian.Manager</RootNamespace>
     <Product>Meridian Manager</Product>
+    <!-- Shown in the exe's Properties > Details: an exe that says who made it and what it is reads as
+         ordinary software to antivirus engines, which flag anonymous programs more often. -->
+    <AssemblyTitle>Meridian Manager</AssemblyTitle>
+    <Description>Installs and manages Meridian, the mod loader for Ascension Sandbox, and its mods.</Description>
+    <Company>Saugataga</Company>
+    <Authors>Saugataga</Authors>
+    <Copyright>Copyright (c) 2026 Saugataga. MIT License.</Copyright>
+    <NeutralLanguage>en</NeutralLanguage>
+    <PackageProjectUrl>https://github.com/Saugataga/Meridian-manager</PackageProjectUrl>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets/meridian.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>

@@ -1,7 +1,7 @@
 {
   "id": "meridian.example",
   "name": "Example Mod",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "author": "Meridian",
   "description": "A test of mod support: adds an Example page, a Ctrl+Shift+H hotkey, and a chronicle line each time you save.",
   "assembly": "Meridian.Example.dll",

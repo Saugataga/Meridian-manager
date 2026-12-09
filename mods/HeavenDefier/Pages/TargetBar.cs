@@ -17,7 +17,9 @@ internal static class TargetBar
     private const ulong RefreshMs = 500;
 
     private static Label? name, detail, switches;
-    private static Button? choose, back;
+    private static Button? choose, back, reset;
+    private static ulong confirmUntilMs; // a second press of Reset before this time resets
+    private const ulong ConfirmMs = 4000;
     private static TargetPicker? picker;
     private static ulong nextRefreshMs;
 
@@ -37,10 +39,12 @@ internal static class TargetBar
         back = new Button { Text = "Back to you", FocusMode = Control.FocusModeEnum.None };
         choose.Pressed += Open;
         back.Pressed += () => Target.Choose(null);
+        reset = new Button { FocusMode = Control.FocusModeEnum.None, TooltipText = "Every switch, speed and odds setting of Heaven Defier back to the game's own way. Asks for a second press." };
+        reset.Pressed += ResetPressed;
 
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", 12);
-        foreach (Control c in new Control[] { editing, name, detail, choose, back })
+        foreach (Control c in new Control[] { editing, name, detail, choose, back, reset })
         {
             c.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             line.AddChild(c);
@@ -58,6 +62,30 @@ internal static class TargetBar
 
         Refresh();
         return bar;
+    }
+
+    /// <summary>First press arms it (the button asks to be pressed again); a second press within a few seconds resets.</summary>
+    private static void ResetPressed()
+    {
+        ulong now = Time.GetTicksMsec();
+        int on = HeavenDefierMod.Settings.SwitchesOn();
+        if (on == 0)
+        {
+            Ui.Toast("Every switch already follows the game's own way.", ToastKind.Info);
+            return;
+        }
+        if (now > confirmUntilMs)
+        {
+            confirmUntilMs = now + ConfirmMs;
+            Ui.Toast($"Press again to turn off all {on} switch{(on == 1 ? "" : "es")}: speeds, protections, odds and the rest.", ToastKind.Warning);
+            Refresh();
+            return;
+        }
+        confirmUntilMs = 0;
+        int changed = HeavenDefierMod.Settings.ResetSwitches();
+        HeavenDefierMod.Save();
+        Ui.Toast($"All switches reset: {changed} back to the game's own way. Edits already made (stones, realms, items...) stay.", ToastKind.Success);
+        Refresh();
     }
 
     private static void Open()
@@ -99,5 +127,13 @@ internal static class TargetBar
         choose.Disabled = Game.World == null;
         back.Visible = npc;
         switches.Visible = npc;
+
+        if (reset != null)
+        {
+            int on = HeavenDefierMod.Settings.SwitchesOn();
+            bool armed = Time.GetTicksMsec() <= confirmUntilMs;
+            reset.Text = armed ? "Press again to reset" : on == 0 ? "Reset all switches" : $"Reset all switches ({on} on)";
+            reset.Disabled = on == 0;
+        }
     }
 }

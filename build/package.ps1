@@ -60,11 +60,13 @@ New-Item -ItemType Directory -Force (Join-Path $payload "mods/meridian.heavendef
 Write-Host "Meridian $version -> $out"
 
 # 1. The Manager: one self-contained exe, so players need nothing installed (no .NET runtime).
-#    Native libraries (Skia, HarfBuzz) are bundled into the exe and extracted on first run.
+#    Native libraries (Skia, HarfBuzz) are bundled into the exe and extracted on first run, so the
+#    self-updater only ever swaps one file. The bundle is NOT compressed: a compressed bundle looks
+#    like a packed (hidden) program to antivirus engines that judge by appearance, and was flagged.
 Invoke-Dotnet (@("publish", (Join-Path $root "tools/Meridian.Manager/Meridian.Manager.csproj"),
     "-r", $Runtime, "--self-contained", "true", "-o", $out,
     "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true",
-    "-p:EnableCompressionInSingleFile=true", "-p:DebugType=none") + $common)
+    "-p:EnableCompressionInSingleFile=false", "-p:DebugType=none") + $common)
 
 # 2. The loader and Harmony.
 $loaderOut = Join-Path $staging "meridian"

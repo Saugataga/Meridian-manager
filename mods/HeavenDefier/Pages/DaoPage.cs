@@ -33,7 +33,11 @@ internal sealed class DaoPage : IPage
             .Toggle("Instant insight", "The first insight into any Dao masters it: one contemplation and it stands at 100.",
                 () => S.InstantDao,
                 on => HeavenDefierMod.Set(() => S.InstantDao = on, $"Instant insight {(on ? "on" : "off")}"))
-            .Unavailable(Hooks.Why(DaoFeature.InstantFeature));
+            .Unavailable(Hooks.Why(DaoFeature.InstantFeature))
+            .Toggle("Unbound devotion", "A vow to one dao holds every other at 20 insight. On: the others grow to 100 as before, and the vow keeps its gifts.",
+                () => S.UnboundDevotion,
+                on => HeavenDefierMod.Set(() => S.UnboundDevotion = on, $"Unbound devotion {(on ? "on" : "off")}"))
+            .Unavailable(Hooks.Why(DaoFeature.DevotionFeature));
 
         page.Section(() => Target.IsPlayer ? "Master" : $"Master, for {Target.Who}").RequiresJourney()
             .Button("All twenty-six", "Every Dao to 100, now.", "Master all", () => Target.WithTarget(c =>
@@ -47,6 +51,16 @@ internal sealed class DaoPage : IPage
                 DaoPath path = DaoFeature.All[i];
                 DaoFeature.Master(c, path);
                 Ui.Toast(Target.IsPlayer ? $"Mastered the Dao of {path}." : $"{c.FullName} has mastered the Dao of {path}.", ToastKind.Success);
+            }));
+
+        page.Section("Devotion", "A vow to one dao, sworn on the game's Dao section from 50 insight. The game says it can never be unsworn.").RequiresJourney()
+            .Text(() => Who is { } c
+                ? c.DevotedDao is { } d ? $"{Target.Describe(c)} is sworn to the Dao of {d}." : $"{Target.Describe(c)} is sworn to no dao."
+                : "")
+            .Button("Unswear the vow", "The vow and its gifts are gone; every dao grows to 100 again.", "Unswear", () => Target.WithTarget(c =>
+            {
+                DaoPath? was = DaoFeature.BreakVow(c);
+                Ui.Toast(was is { } d ? $"{c.FullName} is no longer sworn to the Dao of {d}." : $"{c.FullName} is sworn to no dao.", was != null ? ToastKind.Success : ToastKind.Info);
             }));
 
         page.Section(() => $"Where {Target.They} stand")

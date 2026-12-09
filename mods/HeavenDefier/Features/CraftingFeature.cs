@@ -30,7 +30,7 @@ internal static class CraftingFeature
     private static void EligiblePostfix(Character c, Profession p, ref bool __result)
     {
         if (!__result && HeavenDefierMod.Settings.AlwaysMasterpiece && HeavenDefierMod.IsPlayer(c)
-            && CraftingRules.CraftingProfessions.Contains(p))
+            && Masterpieces.Makes(p)) // Divination too, since 0.13.91
             __result = true;
     }
 

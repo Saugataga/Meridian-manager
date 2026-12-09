@@ -305,8 +305,7 @@ internal sealed class OriginsPage : IPage
             return;
         }
         string root = c.Root.Describe();
-        Constitutions.Become(w, c, p.Id);
-        MethodTraits.Refresh(w, c);
+        Features.RemakingFeature.BecomeInFull(w, c, p); // the game's remaking, with the attributes the old cap would cut
         Ui.Toast($"{c.FullName}'s flesh knits again as the {p.Name}." + (c.Root.Describe() != root ? $" The root reshapes around it: {c.Root.Describe()}." : ""), ToastKind.Success);
     }
 
