@@ -342,6 +342,7 @@ internal sealed class Panel
             FitToScreen();
             Window.Show();
             Window.GrabFocus();
+            Log.Info($"Meridian window opened ({Window.Size.X}x{Window.Size.Y} at {Window.Position.X},{Window.Position.Y}, shown: {Window.Visible})");
             return;
         }
         if (!placed)

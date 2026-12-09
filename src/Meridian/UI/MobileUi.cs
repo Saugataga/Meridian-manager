@@ -20,6 +20,11 @@ internal static class MobileUi
     private static Label? messageText;
     private static Tween? cardTween, messageTween;
 
+    // Dragging the button: where the finger went down, and whether it has moved far enough to count.
+    private const float DragThreshold = 14;
+    private static Vector2? pressedAt;
+    private static bool dragged;
+
     public static void Start(Window gameRoot, Action onToggle)
     {
         if (root != null)
@@ -39,7 +44,14 @@ internal static class MobileUi
             Modulate = new Color(1, 1, 1, 0.9f),
         };
         toggle.AddThemeFontSizeOverride("font_size", 18);
-        toggle.Pressed += onToggle;
+        toggle.Pressed += () =>
+        {
+            if (dragged)
+                dragged = false; // the finger moved the button: that was no tap
+            else
+                onToggle();
+        };
+        toggle.GuiInput += Drag;
         root.AddChild(toggle);
 
         // Start-up report: a framed card along the bottom edge; tap it to close.
@@ -128,12 +140,7 @@ internal static class MobileUi
             return;
         (float left, float top, float right, float bottom) = SafeInsets(root.GetViewport());
 
-        toggle.AnchorLeft = toggle.AnchorRight = 1;
-        toggle.AnchorTop = toggle.AnchorBottom = 0;
-        toggle.OffsetRight = -(right + Gap);
-        toggle.OffsetLeft = toggle.OffsetRight;
-        toggle.OffsetTop = top + Gap;
-        toggle.OffsetBottom = toggle.OffsetTop;
+        PlaceToggle(left, top, right, bottom);
 
         card.AnchorLeft = 0;
         card.AnchorRight = 1;
@@ -153,6 +160,62 @@ internal static class MobileUi
     }
 
     /// <summary>
+    /// The button sits where it was last dragged (kept as fractions of the screen, so it survives
+    /// rotation), inside the safe area. By default: the right edge, a third of the way down, clear of
+    /// the game's top bar and its Actions button.
+    /// </summary>
+    private static void PlaceToggle(float left, float top, float right, float bottom)
+    {
+        if (root == null || toggle == null)
+            return;
+        Vector2 screen = root.GetViewportRect().Size;
+        Vector2 size = toggle.GetCombinedMinimumSize();
+        float[] at = Config.MeridianSettings.Current.MobileButton is { Length: 2 } saved ? saved : new[] { 1f, 0.33f };
+        float x = at[0] * screen.X - size.X / 2, y = at[1] * screen.Y - size.Y / 2;
+        x = Math.Clamp(x, left + Gap, Math.Max(left + Gap, screen.X - right - Gap - size.X));
+        y = Math.Clamp(y, top + Gap, Math.Max(top + Gap, screen.Y - bottom - Gap - size.Y));
+        toggle.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+        toggle.Position = new Vector2(x, y);
+        toggle.Size = size;
+    }
+
+    private static void Drag(InputEvent e)
+    {
+        if (root == null || toggle == null)
+            return;
+        switch (e)
+        {
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left } b when b.Pressed:
+            case InputEventScreenTouch { Pressed: true } t:
+                pressedAt = toggle.GetGlobalMousePosition();
+                dragged = false;
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }:
+            case InputEventScreenTouch { Pressed: false }:
+                if (dragged)
+                {
+                    Vector2 screen = root.GetViewportRect().Size;
+                    Vector2 centre = toggle.Position + toggle.Size / 2;
+                    Config.MeridianSettings.Current.MobileButton = new[] { centre.X / screen.X, centre.Y / screen.Y };
+                    Config.MeridianSettings.Save();
+                }
+                pressedAt = null;
+                break;
+            case InputEventMouseMotion or InputEventScreenDrag when pressedAt is { } start:
+                Vector2 now = toggle.GetGlobalMousePosition();
+                if (!dragged && now.DistanceTo(start) < DragThreshold)
+                    break;
+                dragged = true;
+                Vector2 screenSize = root.GetViewportRect().Size;
+                (float l, float t2, float r, float b2) = SafeInsets(root.GetViewport());
+                Vector2 c = now;
+                Config.MeridianSettings.Current.MobileButton = new[] { c.X / screenSize.X, c.Y / screenSize.Y };
+                PlaceToggle(l, t2, r, b2);
+                break;
+        }
+    }
+
+    /// <summary>
     /// The safe area's insets in the viewport's own units (the game may stretch its canvas, so the
     /// display's pixel insets are scaled to the visible rect).
     /// </summary>
@@ -162,14 +225,19 @@ internal static class MobileUi
         {
             Vector2 visible = viewport.GetVisibleRect().Size;
             Vector2I window = DisplayServer.WindowGetSize();
+            Vector2I origin = DisplayServer.WindowGetPosition();
             Rect2I safe = DisplayServer.GetDisplaySafeArea();
             if (window.X <= 0 || window.Y <= 0 || safe.Size.X <= 0 || safe.Size.Y <= 0)
                 return (0, 0, 0, 0);
+            // The safe area is in screen coordinates: measure it from the game window's own edges.
+            // A notch or a navigation bar never takes more than a quarter of a side, so anything
+            // larger is a reading that does not fit this window (a desktop, a split screen): ignored.
             float sx = visible.X / window.X, sy = visible.Y / window.Y;
-            return (Math.Max(0, safe.Position.X) * sx,
-                    Math.Max(0, safe.Position.Y) * sy,
-                    Math.Max(0, window.X - safe.End.X) * sx,
-                    Math.Max(0, window.Y - safe.End.Y) * sy);
+            float Inset(int pixels, int side) => pixels > 0 && pixels <= side / 4 ? pixels : 0;
+            return (Inset(safe.Position.X - origin.X, window.X) * sx,
+                    Inset(safe.Position.Y - origin.Y, window.Y) * sy,
+                    Inset(origin.X + window.X - safe.End.X, window.X) * sx,
+                    Inset(origin.Y + window.Y - safe.End.Y, window.Y) * sy);
         }
         catch
         {

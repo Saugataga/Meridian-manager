@@ -20,7 +20,7 @@ public enum PatchState
 ///       Assembly game = typeof(Main).Assembly;
 ///       var alc = AssemblyLoadContext.GetLoadContext(game);
 ///       string loc = game.Location, path = null;
-///       if (!string.IsNullOrEmpty(loc)) {
+///       if (File.Exists(loc)) {   // on Android loc is the bare name, or empty
 ///           path = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(loc)), "Meridian", "Meridian.dll");
 ///           if (!File.Exists(path)) {
 ///               path = Path.Combine(Path.GetDirectoryName(loc), "Meridian.dll");
@@ -209,10 +209,12 @@ public static class GamePatcher
             il.Create(OpCodes.Ldnull),
             il.Create(OpCodes.Stloc, path),
 
-            // if (!string.IsNullOrEmpty(loc)) {
+            // if (File.Exists(loc)) {
+            // On Android, Mono reports the bare name ("SandboxCultivation.dll") for an assembly Godot
+            // loaded from memory, not an empty string: only a real file counts as a location.
             il.Create(OpCodes.Ldloc, loc),
-            il.Create(OpCodes.Call, refs.IsNullOrEmpty),
-            il.Create(OpCodes.Brtrue, load),
+            il.Create(OpCodes.Call, refs.FileExists),
+            il.Create(OpCodes.Brfalse, load),
 
             //   path = Path.Combine(GetDirectoryName(GetDirectoryName(loc)), "Meridian", "Meridian.dll")   (desktop: <game>/Meridian)
             il.Create(OpCodes.Ldloc, loc),

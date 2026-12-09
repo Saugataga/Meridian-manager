@@ -83,6 +83,14 @@ public static class Ui
                 // No Home key on a phone: an always-on-top button opens the window.
                 try
                 {
+                    // Phones draw every window inside the game's own screen. A desktop testing the
+                    // phone layout (MERIDIAN_FORCE_MOBILE) is made to do the same.
+                    Window gameWindow = Game.Root!.GetTree().Root;
+                    if (!gameWindow.GuiEmbedSubwindows)
+                    {
+                        Log.Info("Testing the phone layout on a desktop: windows drawn inside the game");
+                        gameWindow.GuiEmbedSubwindows = true;
+                    }
                     MobileUi.Start(Game.Root!.GetTree().Root, Toggle);
                 }
                 catch (Exception e)

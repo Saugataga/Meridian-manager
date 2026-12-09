@@ -21,9 +21,9 @@
   powershell -ExecutionPolicy Bypass -File tools/android/make-apk.ps1
 #>
 param(
-    [string]$Apk = "E:\aiconverse\AscensionSandbox-0.13.73-android.apk",
+    [string]$Apk = "E:\aiconverse\AscensionSandbox-0.13.91-android.apk",
     [string]$OutDir = "E:\aiconverse\meridian-android",
-    [string]$OutName = "AscensionSandbox-0.13.73-meridian-proof.apk",
+    [string]$OutName = "AscensionSandbox-0.13.91-meridian.apk",
     [string]$PackageSuffix = ".meridian",
     [string]$Label = "Ascension Sandbox (Meridian)",
     [string]$HarmonyVersion = "2.4.3",
@@ -56,7 +56,6 @@ function Invoke-Checked([string]$exe, [string[]]$arguments) {
 $common = @("-c", "Release", "-p:DeployToGame=false", "-p:HarmonyVersion=$HarmonyVersion", "-nologo", "-v", "q")
 $bin = Join-Path $work "bin"
 Invoke-Checked "dotnet" (@("build", (Join-Path $root "src/Meridian/Meridian.csproj"), "-o", "$bin\meridian") + $common)
-Invoke-Checked "dotnet" (@("build", (Join-Path $root "examples/Meridian.Example/Meridian.Example.csproj"), "-o", "$bin\example") + $common)
 Invoke-Checked "dotnet" (@("build", (Join-Path $root "mods/HeavenDefier/HeavenDefier.csproj"), "-o", "$bin\heavendefier") + $common)
 Invoke-Checked "dotnet" (@("build", (Join-Path $root "src/Meridian.Patcher/Meridian.Patcher.csproj"), "-o", "$bin\patcher") + $common)
 
@@ -86,11 +85,14 @@ $assets = @(
     "publish/SandboxCultivation.dll=$patched",
     "publish/Meridian.dll=$bin\meridian\Meridian.dll",
     "publish/0Harmony.dll=$bin\meridian\0Harmony.dll",
-    "publish/Meridian/mods/meridian.example/Meridian.Example.dll=$bin\example\Meridian.Example.dll",
-    "publish/Meridian/mods/meridian.example/manifest.json=$root\examples\Meridian.Example\manifest.json",
     "publish/Meridian/mods/meridian.heavendefier/HeavenDefier.dll=$bin\heavendefier\HeavenDefier.dll",
     "publish/Meridian/mods/meridian.heavendefier/manifest.json=$root\mods\HeavenDefier\manifest.json"
 )
+# A list of the bundled mod files: Meridian reads it rather than listing folders inside the APK.
+$modFiles = $assets | Where-Object { $_ -like "publish/Meridian/mods/*" } | ForEach-Object { ($_ -split "=", 2)[0].Substring("publish/Meridian/mods/".Length) }
+$indexFile = Join-Path $work "mods.index"
+[IO.File]::WriteAllText($indexFile, ($modFiles -join "`n") + "`n")
+$assets += "publish/Meridian/mods.index=$indexFile"
 $pyArgs = @("-I", (Join-Path $PSScriptRoot "make_apk.py"), "build", "--apk", $Apk, "--out", $unsigned, "--package-suffix", $PackageSuffix, "--label", $Label)
 foreach ($a in $assets) { $pyArgs += @("--asset", $a) }
 Invoke-Checked $Python $pyArgs

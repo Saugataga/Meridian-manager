@@ -20,8 +20,11 @@ public static class Bootstrap
 
         try
         {
-            // Empty on Android: Godot loads assemblies from the APK into memory.
+            // Godot on Android loads assemblies from the APK into memory: Location is then empty or
+            // just the bare name ("Meridian.dll"). Only a real file is a location.
             string location = typeof(Bootstrap).Assembly.Location;
+            if (!Path.IsPathRooted(location) || !File.Exists(location))
+                location = "";
             Log.MirrorToGodot = string.IsNullOrEmpty(location);
             MeridianPaths.Init(location);
             Log.Init();
@@ -86,6 +89,9 @@ public static class MeridianInfo
 
     private static bool DetectMobile()
     {
+        // For testing the phone layout on a desktop: MERIDIAN_FORCE_MOBILE=1.
+        if (Environment.GetEnvironmentVariable("MERIDIAN_FORCE_MOBILE") == "1")
+            return true;
         try
         {
             return Godot.OS.HasFeature("mobile");

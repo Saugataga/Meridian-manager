@@ -14,6 +14,9 @@ public sealed class MeridianSettings
     /// <summary>Last panel position and size: x, y, width, height.</summary>
     public int[]? PanelRect { get; set; }
 
+    /// <summary>Mobile: where the Meridian button was dragged to, as fractions of the screen (x, y of its centre).</summary>
+    public float[]? MobileButton { get; set; }
+
     public string? LastPage { get; set; }
 
     private static string FilePath => Path.Combine(MeridianPaths.ConfigDir, "meridian.json");
