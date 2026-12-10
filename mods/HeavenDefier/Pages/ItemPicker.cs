@@ -178,7 +178,7 @@ internal sealed class ItemPicker
         noteLabel.Text = note();
         search.Text = "";
         Fill();
-        Window.PopupCentered();
+        Ui.PopupFitted(Window);
         search.GrabFocus();
     }
 

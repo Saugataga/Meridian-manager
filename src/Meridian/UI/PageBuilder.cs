@@ -395,7 +395,23 @@ public sealed class SectionBuilder
             text.AddChild(desc);
         }
         control.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        HBoxContainer row = HBox(24, text, control);
+        Container row;
+        if (MeridianInfo.IsMobile && !(control is BaseButton and not OptionButton))
+        {
+            // A phone's page column is narrow: a field, a list or a row of buttons goes on its own line
+            // under the text, so the text keeps the column's whole width. A lone button stays beside it.
+            var stack = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            stack.AddThemeConstantOverride("separation", 4);
+            text.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            stack.AddChild(text);
+            control.SizeFlagsHorizontal = HasOption(control) ? Control.SizeFlags.ExpandFill : Control.SizeFlags.ShrinkBegin;
+            stack.AddChild(control);
+            row = stack;
+        }
+        else
+        {
+            row = HBox(24, text, control);
+        }
         rows.AddChild(row);
 
         var state = new RowState(desc);
@@ -467,9 +483,22 @@ public sealed class SectionBuilder
         toggle.Text = on ? "On" : "Off";
     }
 
+    private static bool HasOption(Control control) =>
+        control is OptionButton || control.GetChildren().Any(c => c is OptionButton);
+
     private static OptionButton MakeOption(IReadOnlyList<string> options)
     {
         var option = new OptionButton { CustomMinimumSize = new Vector2(190, 0), FocusMode = Control.FocusModeEnum.None, FitToLongestItem = true };
+        if (MeridianInfo.IsMobile)
+        {
+            // Sized to the longest choice, some lists are wider than a phone: the list fills its line
+            // instead and a long choice ends in "…" (the open list shows it whole).
+            option.FitToLongestItem = false;
+            option.ClipText = true;
+            option.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            option.CustomMinimumSize = new Vector2(220, 0);
+            option.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        }
         for (int i = 0; i < options.Count; i++)
             option.AddItem(options[i], i);
         return option;

@@ -58,16 +58,13 @@ public static class MeridianPaths
         Directory.CreateDirectory(ConfigDir);
     }
 
-    /// <summary>The engine's architecture name, as used in the publish folder ("arm64", "x86_64", ...).</summary>
-    private static string ArchitectureName()
+    /// <summary>
+    /// The engine's architecture name, as used in the publish folder ("arm64", "x86_64", ...).
+    /// Never asked of Godot: on Android Meridian starts before Godot's OS and Engine exist, and
+    /// touching them then ends the process.
+    /// </summary>
+    internal static string ArchitectureName()
     {
-        try
-        {
-            string name = Engine.GetArchitectureName();
-            if (!string.IsNullOrEmpty(name))
-                return name;
-        }
-        catch { }
         return RuntimeInformation.ProcessArchitecture switch
         {
             Architecture.Arm64 => "arm64",
@@ -79,27 +76,20 @@ public static class MeridianPaths
     }
 
     /// <summary>
-    /// Godot's user data folder (on Android the app's private files folder). Falls back to the
-    /// app's data folder derived from the process name, then to the temp folder.
+    /// The app's private files folder, which is Godot's user data folder on Android (user://).
+    /// Found from the process name, never by asking Godot (see <see cref="ArchitectureName"/>).
+    /// Falls back to the temp folder.
     /// </summary>
     private static (string Dir, string Source) UserDataDir()
     {
         try
         {
-            string dir = OS.GetUserDataDir();
-            if (!string.IsNullOrEmpty(dir) && Path.IsPathRooted(dir) && Writable(dir))
-                return (dir, "Godot user data folder");
-        }
-        catch { }
-
-        try
-        {
             string package = File.ReadAllText("/proc/self/cmdline").Split('\0', ':')[0].Trim();
             if (package.Length > 0)
             {
-                string dir = $"/data/data/{package}/files";
-                if (Writable(dir))
-                    return (dir, "app files folder (from the process name)");
+                foreach (string dir in new[] { $"/data/user/0/{package}/files", $"/data/data/{package}/files" })
+                    if (Writable(dir))
+                        return (dir, "app files folder");
             }
         }
         catch { }

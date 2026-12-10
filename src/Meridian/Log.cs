@@ -50,10 +50,7 @@ public static class Log
             else
                 Console.WriteLine(line);
         }
-        if (MirrorToGodot)
-        {
-            try { Godot.GD.Print(line); } catch { }
-        }
+        AndroidLog.Line(line, level >= LogLevel.Warn);
     }
 }
 

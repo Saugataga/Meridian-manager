@@ -41,9 +41,10 @@ internal sealed class Panel
     private readonly List<GroupEntry> groups = new();
     private PageEntry? current;
 
-    private readonly Label heading, headerInfo, pageTitle, pageSubtitle, notice, toast, hint;
-    private readonly ScrollContainer scroll;
-    private readonly VBoxContainer pageHost;
+    private Label heading = null!, headerInfo = null!, pageTitle = null!, pageSubtitle = null!, notice = null!, toast = null!, hint = null!;
+    private ScrollContainer scroll = null!;
+    private VBoxContainer pageHost = null!;
+    private ScrollContainer? nav; // phone layout: the page list down the left side
     private Tween? toastTween;
     private ulong nextRefreshMs;
     private bool placed;
@@ -60,23 +61,23 @@ internal sealed class Panel
             MinSize = new Vector2I(780, 540),
             Theme = MeridianTheme.Build(),
         };
-        if (MeridianInfo.IsMobile)
-        {
-            // Phones have no native windows: an embedded window that covers the safe area, with
-            // its own Close button (there is no title bar and no Home key).
-            Window.MinSize = Vector2I.Zero;
-            Window.Borderless = true;
-        }
-        else
-        {
-            Window.ForceNative = true; // a real OS window; only settable while hidden
-        }
         Window.CloseRequested += Close;
         Window.WindowInput += OnWindowInput;
 
         var background = new Godot.Panel { ThemeTypeVariation = "MWindowBg" };
         background.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         Window.AddChild(background);
+
+        if (MeridianInfo.IsMobile)
+        {
+            // Phones have no native windows: an embedded window that covers the safe area, with
+            // its own Close button (there is no title bar and no Home key).
+            Window.MinSize = Vector2I.Zero;
+            Window.Borderless = true;
+            BuildPhoneLayout(pages);
+            return;
+        }
+        Window.ForceNative = true; // a real OS window; only settable while hidden
 
         var outer = new MarginContainer();
         outer.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -92,12 +93,6 @@ internal sealed class Panel
         headerInfo = new Label { ThemeTypeVariation = Styles.Dim, HorizontalAlignment = HorizontalAlignment.Right, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClipText = true };
         headerInfo.AddThemeFontSizeOverride("font_size", 16);
         HBoxContainer headerRow = SectionBuilder.HBox(20, heading, headerInfo);
-        if (MeridianInfo.IsMobile)
-        {
-            var close = new Button { Text = "Close", FocusMode = Control.FocusModeEnum.None };
-            close.Pressed += Close;
-            headerRow.AddChild(close);
-        }
         header.AddChild(headerRow);
         root.AddChild(header);
 
@@ -147,6 +142,225 @@ internal sealed class Panel
 
         BuildTabs(groupTabs, pageTabHost, pages);
         UpdateHint();
+    }
+
+    // --- Phone layout ---------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A phone shows the game on a canvas of roughly 800 by 380 units, much smaller than a desktop
+    /// window, and in landscape height is what runs out. So: one slim top line (title, status, Close),
+    /// the pages listed down the left side (the game's own "> " tabs, one per line, scrolling), and the
+    /// page on the right, scrolling as one with its group's bar and notes. Nothing is wider than the
+    /// screen, and the Close button is always in reach.
+    /// </summary>
+    private void BuildPhoneLayout(IReadOnlyList<PageSpec> pages)
+    {
+        const int navWidth = 178;
+
+        var outer = new MarginContainer();
+        outer.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        Margins(outer, 6, 4, 6, 6);
+        Window.AddChild(outer);
+        var root = new VBoxContainer();
+        root.AddThemeConstantOverride("separation", 4);
+        outer.AddChild(root);
+
+        // --- Top line: "Meridian" or the character ··· status or the latest message ··· Close ----------
+        heading = new Label { ThemeTypeVariation = Styles.Heading, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        heading.AddThemeFontSizeOverride("font_size", 20);
+        heading.CustomMinimumSize = new Vector2(120, 0);
+        headerInfo = new Label { ThemeTypeVariation = Styles.Dim, HorizontalAlignment = HorizontalAlignment.Right, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+        headerInfo.AddThemeFontSizeOverride("font_size", 13);
+        toast = new Label { Visible = false, HorizontalAlignment = HorizontalAlignment.Right, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+        toast.AddThemeFontSizeOverride("font_size", 14);
+        hint = new Label { Visible = false }; // no hotkeys on a phone
+        var close = new Button { Text = "Close", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(84, 0) };
+        close.Pressed += Close;
+        root.AddChild(SectionBuilder.HBox(10, heading, headerInfo, toast, hint, close));
+
+        // --- Body: the page list, then the page ----------------------------------------------------------
+        var body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        body.AddThemeConstantOverride("separation", 6);
+        root.AddChild(body);
+
+        nav = new ScrollContainer
+        {
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            CustomMinimumSize = new Vector2(navWidth, 0),
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+        };
+        var navList = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        navList.AddThemeConstantOverride("separation", 3);
+        nav.AddChild(navList);
+        body.AddChild(nav);
+
+        var frame = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        Compact(frame);
+        var main = new VBoxContainer();
+        main.AddThemeConstantOverride("separation", 2);
+        frame.AddChild(main);
+        body.AddChild(frame);
+
+        pageTitle = new Label { ThemeTypeVariation = Styles.PageTitle, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+        pageTitle.AddThemeFontSizeOverride("font_size", 21);
+        main.AddChild(pageTitle);
+
+        scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        var scrollMargin = new MarginContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        Margins(scrollMargin, 0, 2, 14, 10); // room for the scrollbar, air at the end
+        var column = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        column.AddThemeConstantOverride("separation", 6);
+        scrollMargin.AddChild(column);
+        scroll.AddChild(scrollMargin);
+        main.AddChild(scroll);
+
+        var barHost = new VBoxContainer(); // the current group's bar (e.g. whose character is edited)
+        column.AddChild(barHost);
+        pageSubtitle = PageBuilder.Wrapped("", Styles.Dim);
+        column.AddChild(pageSubtitle);
+        notice = PageBuilder.Wrapped("No journey is loaded: what changes your character waits until you continue or load one.", Styles.Notice);
+        notice.Visible = false;
+        column.AddChild(notice);
+        // The page fills the column (a phone is never too wide for it): no width of its own, which
+        // would hold the column at whatever size the window had when the page was first shown.
+        pageHost = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        column.AddChild(pageHost);
+
+        BuildPhoneNav(navList, barHost, pages);
+
+        // Drag anywhere in the page or the list to scroll it, even when the finger lands on a
+        // button or a field (the scroll areas' own drag only starts on bare background).
+        scroll.ScrollDeadzone = 1_000_000;
+        nav.ScrollDeadzone = 1_000_000;
+        Window.WindowInput += TouchScroll;
+    }
+
+    // --- Phone: drag to scroll ------------------------------------------------------------------------
+
+    /// <summary>How far a finger moves before a touch counts as a drag rather than a tap.</summary>
+    private const float DragStart = 12;
+    private ScrollContainer? dragging;
+    private Vector2 touchAt;
+    private int touchIndex = -1;
+    private bool scrolled;
+
+    private void TouchScroll(InputEvent e)
+    {
+        switch (e)
+        {
+            case InputEventScreenTouch { Pressed: true } t:
+                touchIndex = t.Index;
+                touchAt = t.Position;
+                scrolled = false;
+                dragging = nav != null && nav.GetGlobalRect().HasPoint(t.Position) ? nav
+                    : scroll.GetGlobalRect().HasPoint(t.Position) ? scroll
+                    : null;
+                if (dragging != null && Under(dragging, t.Position) is Godot.Slider)
+                    dragging = null; // a slider is dragged sideways, not scrolled
+                break;
+            case InputEventScreenTouch { Pressed: false } t when t.Index == touchIndex:
+                dragging = null;
+                touchIndex = -1;
+                break;
+            case InputEventScreenDrag d when dragging != null && d.Index == touchIndex:
+                if (!scrolled)
+                {
+                    if (d.Position.DistanceTo(touchAt) < DragStart)
+                        return;
+                    scrolled = true;
+                    CancelPress();
+                }
+                dragging.ScrollVertical -= (int)Math.Round(d.Relative.Y);
+                Window.SetInputAsHandled();
+                break;
+        }
+    }
+
+    /// <summary>
+    /// The finger went down on a button and is now scrolling. The list moves with the finger, so the
+    /// finger is still on that button when it lifts: drop the button's half-made press so it is not taken.
+    /// </summary>
+    private void CancelPress()
+    {
+        if (dragging != null && Under(dragging, touchAt) is BaseButton { Disabled: false } button)
+        {
+            button.Disabled = true; // disabling forgets the press under way
+            button.Disabled = false;
+        }
+    }
+
+    /// <summary>The innermost visible control at <paramref name="point"/> under <paramref name="node"/>.</summary>
+    private static Control? Under(Node node, Vector2 point)
+    {
+        for (int i = node.GetChildCount() - 1; i >= 0; i--)
+        {
+            if (node.GetChild(i) is Control c && c.IsVisibleInTree() && Under(c, point) is { } hit)
+                return hit;
+        }
+        return node is Control self && self.IsVisibleInTree() && self.GetGlobalRect().HasPoint(point) ? self : null;
+    }
+
+    /// <summary>Phone: each mod's name, then its pages, one per line, in one scrolling list.</summary>
+    private void BuildPhoneNav(VBoxContainer navList, VBoxContainer barHost, IReadOnlyList<PageSpec> pages)
+    {
+        var groupButtons = new ButtonGroup();
+        var pageButtons = new ButtonGroup();
+        IEnumerable<string> names = pages.Select(p => p.Group).Distinct().OrderBy(g => g == Ui.MeridianGroup ? 1 : 0);
+        bool first = true;
+        foreach (string name in names)
+        {
+            if (!first)
+                navList.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
+            first = false;
+
+            var tab = new Button { Text = name, ThemeTypeVariation = Styles.GroupTab, ToggleMode = true, ButtonGroup = groupButtons, FocusMode = Control.FocusModeEnum.None, Alignment = HorizontalAlignment.Left, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+            navList.AddChild(tab);
+
+            var bar = new VBoxContainer { Visible = false };
+            if (Ui.GroupBars.TryGetValue(name, out Func<Control>? buildBar))
+            {
+                try
+                {
+                    bar.AddChild(buildBar());
+                }
+                catch (Exception e)
+                {
+                    Log.Error($"The {name} bar failed to build", e);
+                }
+            }
+            barHost.AddChild(bar);
+            var group = new GroupEntry { Name = name, Tab = tab, PageTabs = bar };
+
+            foreach (PageSpec spec in pages.Where(p => p.Group == name))
+            {
+                var entry = new PageEntry { Spec = spec };
+                var pageTab = new Button { Text = "> " + spec.Title, ThemeTypeVariation = Styles.PageTab, ToggleMode = true, ButtonGroup = pageButtons, FocusMode = Control.FocusModeEnum.None, Alignment = HorizontalAlignment.Left, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+                pageTab.Pressed += () => Show(entry);
+                entry.Tab = pageTab;
+                navList.AddChild(pageTab);
+                group.Pages.Add(entry);
+            }
+            tab.Pressed += () => Show(group.Pages.First());
+            groups.Add(group);
+        }
+
+        PageEntry? start = groups.SelectMany(g => g.Pages).FirstOrDefault(e => e.Spec.Id == MeridianSettings.Current.LastPage)
+            ?? groups.FirstOrDefault()?.Pages.FirstOrDefault();
+        if (start != null)
+            Show(start);
+    }
+
+    /// <summary>The game's frame with thinner padding: on a phone every unit of height counts.</summary>
+    private static void Compact(PanelContainer frame)
+    {
+        if (frame.GetThemeStylebox("panel") is not StyleBox box)
+            return;
+        var thin = (StyleBox)box.Duplicate();
+        thin.ContentMarginLeft = Math.Min(box.ContentMarginLeft, 12);
+        thin.ContentMarginRight = Math.Min(box.ContentMarginRight, 12);
+        thin.ContentMarginTop = Math.Min(box.ContentMarginTop, 8);
+        thin.ContentMarginBottom = Math.Min(box.ContentMarginBottom, 8);
+        frame.AddThemeStyleboxOverride("panel", thin);
     }
 
     // --- Tabs -----------------------------------------------------------------------------------------
@@ -213,10 +427,16 @@ internal sealed class Panel
         {
             bool owns = group.Pages.Contains(entry);
             group.PageTabs.Visible = owns;
-            if (owns)
-                group.Tab.SetPressedNoSignal(true);
+            // Without a signal the button group does not let go of the others: set each one.
+            group.Tab.SetPressedNoSignal(owns);
+            foreach (PageEntry page in group.Pages)
+                page.Tab?.SetPressedNoSignal(page == entry);
         }
-        entry.Tab?.SetPressedNoSignal(true);
+        if (nav != null && entry.Tab != null)
+        {
+            Button tab = entry.Tab;
+            Callable.From(() => nav.EnsureControlVisible(tab)).CallDeferred();
+        }
 
         pageTitle.Text = entry.Spec.Title;
         pageSubtitle.Text = entry.Spec.Subtitle ?? "";
@@ -260,6 +480,8 @@ internal sealed class Panel
 
     private void FitPageWidth()
     {
+        if (nav != null)
+            return; // phone layout: the page fills its column
         const float scrollbarRoom = 16;
         pageHost.CustomMinimumSize = new Vector2(Math.Min(scroll.Size.X - scrollbarRoom, MaxPageWidth), 0);
     }
@@ -426,6 +648,17 @@ internal sealed class Panel
         toastTween = Window.CreateTween();
         toastTween.TweenInterval(kind == ToastKind.Error ? 8.0 : 4.0);
         toastTween.TweenProperty(toast, "modulate:a", 0.0, 0.6);
+        if (nav != null)
+        {
+            // Phone: the message takes the status's place on the top line for a moment.
+            toast.Visible = true;
+            headerInfo.Visible = false;
+            toastTween.TweenCallback(Callable.From(() =>
+            {
+                toast.Visible = false;
+                headerInfo.Visible = true;
+            }));
+        }
     }
 
     public void UpdateHint()

@@ -132,7 +132,8 @@ internal static class CombatFeature
         {
             h.Patch(target ?? throw new MissingMethodException(name),
                 prefix: prefix == null ? null : new HarmonyMethod(patches, prefix),
-                postfix: postfix == null ? null : new HarmonyMethod(patches, postfix));
+                postfix: postfix == null ? null : new HarmonyMethod(patches, postfix),
+                transpiler: Meridian.MonoHooks.Transpiler);
         }
         catch (Exception e)
         {

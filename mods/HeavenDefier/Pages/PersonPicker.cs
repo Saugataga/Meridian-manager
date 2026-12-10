@@ -131,7 +131,7 @@ internal sealed class PersonPicker
         everyone = Gather(world, who);
         search.Text = "";
         Fill();
-        Window.PopupCentered();
+        Ui.PopupFitted(Window);
         search.GrabFocus();
     }
 

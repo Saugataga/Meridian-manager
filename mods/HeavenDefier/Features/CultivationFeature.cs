@@ -46,7 +46,7 @@ internal static class CultivationFeature
         {
             MethodInfo target = AccessTools.Method(typeof(CultivationSystem), nameof(CultivationSystem.MonthlyQiGain),
                 new[] { typeof(World), typeof(Character), typeof(CultivationPath) }) ?? throw new MissingMethodException(gain);
-            h.Patch(target, postfix: new HarmonyMethod(me, nameof(MonthlyQiGainPostfix)));
+            h.Patch(target, postfix: new HarmonyMethod(me, nameof(MonthlyQiGainPostfix)), transpiler: Meridian.MonoHooks.Transpiler);
         }
         catch (Exception e)
         {

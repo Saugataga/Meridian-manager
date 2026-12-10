@@ -9,6 +9,7 @@ const string Usage = """
       Meridian.Patcher restore <game folder>
 
       Meridian.Patcher patch-file <SandboxCultivation.dll> <output.dll> [reference folder]
+      Meridian.Patcher fix-harmony <0Harmony.dll> <output.dll>
 
     patch is safe to run again at any time: after a game update it backs up the new
     game files and re-applies the hook.
@@ -16,6 +17,21 @@ const string Usage = """
     patch-file patches a loose game assembly (e.g. from an Android APK) into a new file;
     the reference folder holds the assemblies it references (default: the input's folder).
     """;
+
+if (args.Length == 3 && args[0].Equals("fix-harmony", StringComparison.OrdinalIgnoreCase))
+{
+    try
+    {
+        bool fixedNow = Meridian.Patcher.HarmonyFix.Apply(args[1], args[2]);
+        Console.WriteLine(fixedNow ? $"Fixed for Android: {args[2]}" : "Already fixed, nothing written.");
+        return fixedNow ? 0 : 3;
+    }
+    catch (Exception e) when (e is PatcherException or IOException or BadImageFormatException)
+    {
+        Console.Error.WriteLine($"Error: {e.Message}");
+        return 1;
+    }
+}
 
 if (args.Length is 3 or 4 && args[0].Equals("patch-file", StringComparison.OrdinalIgnoreCase))
 {

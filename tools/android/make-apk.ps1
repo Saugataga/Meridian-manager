@@ -4,9 +4,11 @@
   side with the original, that starts Meridian and shows on screen whether it (and Harmony) work.
 
 .DESCRIPTION
-  1. Builds Meridian (with Harmony 2.4.3: its MonoMod has an ARM64 backend), the Example mod,
-     Heaven Defier and the patcher. Never deploys to a game folder.
-  2. Patches SandboxCultivation.dll from the APK (Meridian.Patcher patch-file).
+  1. Builds Meridian, Heaven Defier and the patcher with Harmony 3 (its MonoMod has an ARM64
+     backend). Never deploys to a game folder. Fixes that Harmony for Android's .NET (Meridian.Patcher
+     fix-harmony: see src/Meridian.Patcher/HarmonyFix.cs).
+  2. Patches SandboxCultivation.dll from the APK (Meridian.Patcher patch-file), including the call
+     that starts the loader once the engine is up.
   3. make_apk.py: puts Meridian.dll, 0Harmony.dll and the mods into the APK's .NET publish folder
      (assets/.godot/mono/publish/<arch>), updates Godot's sparse pack index and the publish
      manifest, renames the package (<package>.meridian) and the app label, drops the old signature.
@@ -21,12 +23,12 @@
   powershell -ExecutionPolicy Bypass -File tools/android/make-apk.ps1
 #>
 param(
-    [string]$Apk = "E:\aiconverse\AscensionSandbox-0.13.91-android.apk",
+    [string]$Apk = "E:\aiconverse\AscensionSandbox-0.13.93-android.apk",
     [string]$OutDir = "E:\aiconverse\meridian-android",
-    [string]$OutName = "AscensionSandbox-0.13.91-meridian.apk",
+    [string]$OutName = "AscensionSandbox-0.13.93-meridian.apk",
     [string]$PackageSuffix = ".meridian",
     [string]$Label = "Ascension Sandbox (Meridian)",
-    [string]$HarmonyVersion = "2.4.3",
+    [string]$HarmonyVersion = "3.0.0-rc.10",
     [string]$BuildTools = "",
     [string]$Python = "python"
 )
@@ -58,6 +60,8 @@ $bin = Join-Path $work "bin"
 Invoke-Checked "dotnet" (@("build", (Join-Path $root "src/Meridian/Meridian.csproj"), "-o", "$bin\meridian") + $common)
 Invoke-Checked "dotnet" (@("build", (Join-Path $root "mods/HeavenDefier/HeavenDefier.csproj"), "-o", "$bin\heavendefier") + $common)
 Invoke-Checked "dotnet" (@("build", (Join-Path $root "src/Meridian.Patcher/Meridian.Patcher.csproj"), "-o", "$bin\patcher") + $common)
+$harmony = Join-Path $work "0Harmony.dll"
+Invoke-Checked "dotnet" @((Join-Path $bin "patcher\Meridian.Patcher.dll"), "fix-harmony", "$bin\meridian\0Harmony.dll", $harmony)
 
 # --- 2. Patch the game assembly -------------------------------------------------------------------------
 # The patcher resolves the game's references from the APK's own publish folder.
@@ -84,15 +88,10 @@ $unsigned = Join-Path $work "unsigned.apk"
 $assets = @(
     "publish/SandboxCultivation.dll=$patched",
     "publish/Meridian.dll=$bin\meridian\Meridian.dll",
-    "publish/0Harmony.dll=$bin\meridian\0Harmony.dll",
+    "publish/0Harmony.dll=$harmony",
     "publish/Meridian/mods/meridian.heavendefier/HeavenDefier.dll=$bin\heavendefier\HeavenDefier.dll",
     "publish/Meridian/mods/meridian.heavendefier/manifest.json=$root\mods\HeavenDefier\manifest.json"
 )
-# A list of the bundled mod files: Meridian reads it rather than listing folders inside the APK.
-$modFiles = $assets | Where-Object { $_ -like "publish/Meridian/mods/*" } | ForEach-Object { ($_ -split "=", 2)[0].Substring("publish/Meridian/mods/".Length) }
-$indexFile = Join-Path $work "mods.index"
-[IO.File]::WriteAllText($indexFile, ($modFiles -join "`n") + "`n")
-$assets += "publish/Meridian/mods.index=$indexFile"
 $pyArgs = @("-I", (Join-Path $PSScriptRoot "make_apk.py"), "build", "--apk", $Apk, "--out", $unsigned, "--package-suffix", $PackageSuffix, "--label", $Label)
 foreach ($a in $assets) { $pyArgs += @("--asset", $a) }
 Invoke-Checked $Python $pyArgs

@@ -54,22 +54,29 @@ internal static class MobileUi
         toggle.GuiInput += Drag;
         root.AddChild(toggle);
 
-        // Start-up report: a framed card along the bottom edge; tap it to close.
+        // Start-up report: a small framed card in the bottom-left corner; tap it to close. Only the
+        // gist (it runs, which mods loaded, or what went wrong): the full report is in the log.
         card = new PanelContainer { Visible = false, GrowVertical = Control.GrowDirection.Begin, MouseFilter = Control.MouseFilterEnum.Stop };
         var cardBox = new VBoxContainer();
-        cardBox.AddThemeConstantOverride("separation", 6);
+        cardBox.AddThemeConstantOverride("separation", 2);
         cardTitle = new Label();
-        cardTitle.AddThemeFontSizeOverride("font_size", 20);
+        cardTitle.AddThemeFontSizeOverride("font_size", 16);
         cardBody = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        cardBody.AddThemeFontSizeOverride("font_size", 15);
-        var cardHint = new Label { Text = "Tap to close. The Meridian button opens the window.", ThemeTypeVariation = Styles.Dim };
+        cardBody.AddThemeFontSizeOverride("font_size", 13);
+        var cardHint = new Label { Text = "Tap to close", ThemeTypeVariation = Styles.Dim };
+        cardHint.AddThemeFontSizeOverride("font_size", 12);
         cardBox.AddChild(cardTitle);
-        cardBox.AddChild(new HSeparator());
         cardBox.AddChild(cardBody);
         cardBox.AddChild(cardHint);
         card.AddChild(cardBox);
         PanelContainer tapToClose = card;
-        card.GuiInput += e => { if (IsTap(e)) Hide(tapToClose, ref cardTween); };
+        card.GuiInput += e =>
+        {
+            // Every touch on the card is the card's: none reaches the game underneath.
+            tapToClose.AcceptEvent();
+            if (IsTap(e))
+                Hide(tapToClose, ref cardTween);
+        };
         root.AddChild(card);
 
         // Short messages (toasts) while the window is closed: one line along the top edge.
@@ -91,7 +98,7 @@ internal static class MobileUi
             return;
         cardTitle.Text = ok ? "Meridian is running" : "Meridian started with problems";
         cardTitle.AddThemeColorOverride("font_color", ok ? UiColors.Gold : UiColors.Blood);
-        cardBody.Text = text;
+        cardBody.Text = Gist(text, ok);
         Show(card, ref cardTween, ok ? 30 : 0); // a problem report stays until tapped
     }
 
@@ -108,6 +115,21 @@ internal static class MobileUi
             _ => UiColors.Parchment,
         });
         Show(message, ref messageTween, kind == ToastKind.Error ? 8 : 4);
+    }
+
+    /// <summary>
+    /// The report's lines that matter on a small screen: which mods loaded, and any problem.
+    /// Paths, runtime and the like stay in the log.
+    /// </summary>
+    private static string Gist(string report, bool ok)
+    {
+        string[] lines = report.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var keep = lines.Where(l => l.StartsWith("Mods:", StringComparison.Ordinal)
+            || (!ok && !l.StartsWith("Log:", StringComparison.Ordinal) && !l.StartsWith("Settings:", StringComparison.Ordinal)
+                && !l.StartsWith("Runtime:", StringComparison.Ordinal) && !l.StartsWith("Loaded from", StringComparison.Ordinal))).ToList();
+        if (keep.Count == 0)
+            keep.Add(lines.FirstOrDefault() ?? "");
+        return string.Join("\n", keep);
     }
 
     private static void Show(Control control, ref Tween? tween, double seconds)
@@ -142,11 +164,10 @@ internal static class MobileUi
 
         PlaceToggle(left, top, right, bottom);
 
-        card.AnchorLeft = 0;
-        card.AnchorRight = 1;
+        card.AnchorLeft = card.AnchorRight = 0;
         card.AnchorTop = card.AnchorBottom = 1;
         card.OffsetLeft = left + Gap;
-        card.OffsetRight = -(right + Gap);
+        card.OffsetRight = left + Gap + Math.Min(340, root.GetViewportRect().Size.X - left - right - 2 * Gap);
         card.OffsetBottom = -(bottom + Gap);
         card.OffsetTop = card.OffsetBottom;
 

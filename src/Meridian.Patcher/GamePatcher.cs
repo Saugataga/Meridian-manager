@@ -87,13 +87,14 @@ public static class GamePatcher
     }
 
     /// <summary>
-    /// Patches a loose game assembly (e.g. one taken out of an Android APK) and writes the result to
+    /// Patches a game assembly taken out of an Android APK and writes the result to
     /// <paramref name="outputPath"/>. <paramref name="referenceDir"/> holds the assemblies it references
     /// (default: the input's folder). Returns false, writing nothing, if the input is already patched.
+    /// Adds the Android engine-ready call (see <see cref="InjectEngineReady"/>).
     /// </summary>
     public static bool PatchFile(string inputPath, string outputPath, string? referenceDir = null)
     {
-        byte[]? patched = PatchBytes(File.ReadAllBytes(inputPath), referenceDir ?? DirOf(inputPath));
+        byte[]? patched = PatchBytes(File.ReadAllBytes(inputPath), referenceDir ?? DirOf(inputPath), android: true);
         if (patched == null)
             return false;
         File.WriteAllBytes(outputPath, patched);
@@ -101,7 +102,7 @@ public static class GamePatcher
     }
 
     /// <summary>Returns the patched assembly, or null if <paramref name="original"/> is already patched.</summary>
-    public static byte[]? PatchBytes(byte[] original, string referenceDir)
+    public static byte[]? PatchBytes(byte[] original, string referenceDir, bool android = false)
     {
         using (var probe = ReadModule(referenceDir, new MemoryStream(original)))
         {
@@ -111,6 +112,8 @@ public static class GamePatcher
 
         using var module = ReadModule(referenceDir, new MemoryStream(original));
         Inject(module);
+        if (android)
+            InjectEngineReady(module);
         var patched = new MemoryStream();
         module.Write(patched);
         return patched.ToArray();
@@ -286,6 +289,74 @@ public static class GamePatcher
         body.OptimizeMacros();
     }
 
+    /// <summary>The game's main scene script; its constructor runs once the engine is up.</summary>
+    private const string MainSceneType = "SandboxCultivation.Main";
+
+    /// <summary>
+    /// Android: on Android the entry point runs before the Godot engine is up, too early to patch
+    /// game code (see Meridian.Bootstrap.EngineReady). This adds, right after the base constructor
+    /// call in each constructor of the main scene script:
+    ///
+    ///   try { Type.GetType("Meridian.Bootstrap, Meridian")?.GetMethod("EngineReady")?.Invoke(null, null); } catch { }
+    /// </summary>
+    private static void InjectEngineReady(ModuleDefinition module)
+    {
+        TypeDefinition main = module.GetType(MainSceneType)
+            ?? throw new PatcherException($"{MainSceneType} not found. The game's main scene has changed; Meridian needs an update.");
+        var refs = new References(module);
+        var ctors = main.Methods.Where(m => m.IsConstructor && !m.IsStatic && m.HasBody).ToList();
+        if (ctors.Count == 0)
+            throw new PatcherException($"{MainSceneType} has no constructor to hook.");
+
+        foreach (MethodDefinition ctor in ctors)
+        {
+            MethodBody body = ctor.Body;
+            body.SimplifyMacros();
+            ILProcessor il = body.GetILProcessor();
+
+            // After the call to the base (or another own) constructor.
+            Instruction? baseCall = body.Instructions.FirstOrDefault(i =>
+                i.OpCode == OpCodes.Call && i.Operand is MethodReference m && m.Name == ".ctor" && m.HasThis);
+            Instruction after = baseCall?.Next ?? body.Instructions[0];
+
+            Instruction skip = il.Create(OpCodes.Pop);
+            var code = new List<Instruction>
+            {
+                il.Create(OpCodes.Ldstr, "Meridian.Bootstrap, Meridian"),
+                il.Create(OpCodes.Call, refs.TypeGetTypeByName),
+                il.Create(OpCodes.Dup),
+                il.Create(OpCodes.Brfalse, skip),
+                il.Create(OpCodes.Ldstr, "EngineReady"),
+                il.Create(OpCodes.Callvirt, refs.TypeGetMethod),
+                il.Create(OpCodes.Dup),
+                il.Create(OpCodes.Brfalse, skip),
+                il.Create(OpCodes.Ldnull),
+                il.Create(OpCodes.Ldnull),
+                il.Create(OpCodes.Callvirt, refs.MethodBaseInvoke),
+                il.Create(OpCodes.Pop),
+                il.Create(OpCodes.Leave, after),
+                skip,
+                il.Create(OpCodes.Leave, after),
+            };
+            Instruction tryStart = code[0];
+            Instruction handler = il.Create(OpCodes.Pop);
+            code.Add(handler);
+            code.Add(il.Create(OpCodes.Leave, after));
+            foreach (Instruction instruction in code)
+                il.InsertBefore(after, instruction);
+
+            body.ExceptionHandlers.Insert(0, new ExceptionHandler(ExceptionHandlerType.Catch)
+            {
+                TryStart = tryStart,
+                TryEnd = handler,
+                HandlerStart = handler,
+                HandlerEnd = after,
+                CatchType = refs.Exception,
+            });
+            body.OptimizeMacros();
+        }
+    }
+
     /// <summary>
     /// Framework references built against the assemblies the game already targets (its System.Runtime),
     /// never against whatever runtime the patcher itself happens to run on.
@@ -295,7 +366,7 @@ public static class GamePatcher
         public readonly TypeReference Exception, Assembly, LoadContext;
         public readonly MethodReference GetTypeFromHandle, TypeGetAssembly, AssemblyGetLocation, GetLoadContext,
             GetDirectoryName, PathCombine2, PathCombine3, FileExists, IsNullOrEmpty, LoadFromAssemblyPath,
-            LoadFromAssemblyName, AssemblyNameCtor, AssemblyGetType, TypeGetMethod, MethodBaseInvoke;
+            LoadFromAssemblyName, AssemblyNameCtor, AssemblyGetType, TypeGetMethod, MethodBaseInvoke, TypeGetTypeByName;
 
         public References(ModuleDefinition module)
         {
@@ -344,6 +415,7 @@ public static class GamePatcher
             AssemblyGetType = M(assembly, "GetType", type, true, ts.String);
             TypeGetMethod = M(type, "GetMethod", methodInfo, true, ts.String);
             MethodBaseInvoke = M(methodBase, "Invoke", ts.Object, true, ts.Object, new ArrayType(ts.Object));
+            TypeGetTypeByName = M(type, "GetType", type, false, ts.String);
         }
 
         private static AssemblyNameReference AddReference(ModuleDefinition module, string name, AssemblyNameReference like)

@@ -1,13 +1,15 @@
-using Godot;
+using System.IO.Compression;
 
 namespace Meridian.Loader;
 
 /// <summary>
-/// Android: mods shipped inside the APK live in the game's pack, under
-/// res://.godot/mono/publish/&lt;arch&gt;/Meridian/mods/&lt;mod&gt;/. Godot only reads pack files through
-/// its own FileAccess, and mods are loaded from real files, so they are copied into
-/// <see cref="MeridianPaths.ModsDir"/> at every start (only files that changed are written).
-/// Mods the player added to the mods folder are left alone.
+/// Android: mods shipped inside the APK sit in its .NET publish folder,
+/// assets/.godot/mono/publish/&lt;arch&gt;/Meridian/mods/&lt;mod&gt;/. Mods are loaded from real files, so
+/// at every start they are copied into <see cref="MeridianPaths.ModsDir"/> (only files that changed
+/// are written). Mods the player added to the mods folder are left alone.
+///
+/// The APK is read as the zip it is, with .NET alone: Meridian starts before Godot's file and
+/// folder classes can be used on Android (touching Godot then ends the process).
 /// </summary>
 internal static class BundledMods
 {
@@ -15,28 +17,29 @@ internal static class BundledMods
     {
         try
         {
-            string root = MeridianPaths.PackedAssembliesDir + "/Meridian/mods";
-            int written = 0, total = 0;
-            // The APK builder writes a list of the bundled files next to them: listing folders inside
-            // an APK is not something every Android build of Godot does reliably.
-            string index = Godot.FileAccess.FileExists(root + ".index") ? Godot.FileAccess.GetFileAsString(root + ".index") : "";
-            if (index.Length > 0)
+            string? apk = InstalledApk();
+            if (apk == null)
             {
-                foreach (string line in index.Split('\n'))
-                {
-                    string rel = line.Trim();
-                    if (rel.Length > 0 && !rel.Contains(".."))
-                        CopyFile(root + "/" + rel, Path.Combine(MeridianPaths.ModsDir, rel.Replace('/', Path.DirectorySeparatorChar)), ref written, ref total);
-                }
-            }
-            else if (DirAccess.DirExistsAbsolute(root))
-                CopyTree(root, MeridianPaths.ModsDir, ref written, ref total);
-            else
-            {
-                Log.Info($"No mods bundled in the app ({root} not found)");
+                Log.Warn("Could not find the app's own APK: bundled mods not copied");
                 return;
             }
-            Log.Info($"Bundled mods: {total} file(s) in {root}, {written} updated in {MeridianPaths.ModsDir}");
+            string prefix = $"assets/.godot/mono/publish/{MeridianPaths.ArchitectureName()}/Meridian/mods/";
+            int written = 0, total = 0;
+            using ZipArchive zip = ZipFile.OpenRead(apk);
+            foreach (ZipArchiveEntry entry in zip.Entries)
+            {
+                if (!entry.FullName.StartsWith(prefix, StringComparison.Ordinal) || entry.FullName.EndsWith('/'))
+                    continue;
+                string rel = entry.FullName[prefix.Length..];
+                if (rel.Contains(".."))
+                    continue;
+                total++;
+                if (Copy(entry, Path.Combine(MeridianPaths.ModsDir, rel.Replace('/', Path.DirectorySeparatorChar))))
+                    written++;
+            }
+            Log.Info(total == 0
+                ? $"No mods bundled in the app ({prefix} in {apk})"
+                : $"Bundled mods: {total} file(s) in the app, {written} updated in {MeridianPaths.ModsDir}");
         }
         catch (Exception e)
         {
@@ -44,29 +47,35 @@ internal static class BundledMods
         }
     }
 
-    private static void CopyTree(string source, string target, ref int written, ref int total)
+    /// <summary>Copies one file out of the APK, unless the copy already holds the same bytes.</summary>
+    private static bool Copy(ZipArchiveEntry entry, string path)
     {
-        System.IO.Directory.CreateDirectory(target);
-        foreach (string name in DirAccess.GetFilesAt(source))
-            CopyFile(source + "/" + name, Path.Combine(target, name), ref written, ref total);
-        foreach (string dir in DirAccess.GetDirectoriesAt(source))
-            CopyTree(source + "/" + dir, Path.Combine(target, dir), ref written, ref total);
+        byte[] data;
+        using (Stream s = entry.Open())
+        using (var m = new MemoryStream())
+        {
+            s.CopyTo(m);
+            data = m.ToArray();
+        }
+        if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(data))
+            return false;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, data);
+        return true;
     }
 
-    /// <summary>Copies one bundled file out of the pack, unless the copy already holds the same bytes.</summary>
-    private static void CopyFile(string source, string path, ref int written, ref int total)
+    /// <summary>The installed APK this process runs from: the base.apk mapped into it.</summary>
+    private static string? InstalledApk()
     {
-        byte[] data = Godot.FileAccess.GetFileAsBytes(source);
-        if (data.Length == 0)
+        foreach (string line in File.ReadLines("/proc/self/maps"))
         {
-            Log.Warn($"Bundled file {source} could not be read ({Godot.FileAccess.GetOpenError()})");
-            return;
+            int at = line.IndexOf('/');
+            if (at < 0)
+                continue;
+            string path = line[at..].Trim();
+            if (path.EndsWith("/base.apk", StringComparison.Ordinal) && File.Exists(path))
+                return path;
         }
-        total++;
-        if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(data))
-            return;
-        System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllBytes(path, data);
-        written++;
+        return null;
     }
 }

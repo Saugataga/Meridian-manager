@@ -132,7 +132,7 @@ internal sealed class TargetPicker
         everyone = Gather(world, player);
         search.Text = "";
         Fill();
-        Window.PopupCentered();
+        Ui.PopupFitted(Window);
         search.GrabFocus();
     }
 

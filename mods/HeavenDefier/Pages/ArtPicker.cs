@@ -171,7 +171,7 @@ internal sealed class ArtPicker
         everything = Gather(world, who);
         search.Text = "";
         Fill();
-        Window.PopupCentered();
+        Ui.PopupFitted(Window);
         search.GrabFocus();
     }
 

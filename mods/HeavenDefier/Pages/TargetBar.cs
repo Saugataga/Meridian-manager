@@ -42,8 +42,10 @@ internal static class TargetBar
         reset = new Button { FocusMode = Control.FocusModeEnum.None, TooltipText = "Every switch, speed and odds setting of Heaven Defier back to the game's own way. Asks for a second press." };
         reset.Pressed += ResetPressed;
 
-        var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", 12);
+        // Wraps onto a second line when the window is narrow (a phone).
+        var line = new HFlowContainer();
+        line.AddThemeConstantOverride("h_separation", 12);
+        line.AddThemeConstantOverride("v_separation", 4);
         foreach (Control c in new Control[] { editing, name, detail, choose, back, reset })
         {
             c.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;

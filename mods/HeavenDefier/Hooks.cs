@@ -29,7 +29,8 @@ internal static class Hooks
             harmony.Patch(method,
                 prefix: prefix == null ? null : new HarmonyMethod(patches, prefix),
                 postfix: postfix == null ? null : new HarmonyMethod(patches, postfix),
-                finalizer: finalizer == null ? null : new HarmonyMethod(patches, finalizer));
+                finalizer: finalizer == null ? null : new HarmonyMethod(patches, finalizer),
+                transpiler: Meridian.MonoHooks.Transpiler);
         }
         catch (Exception e)
         {

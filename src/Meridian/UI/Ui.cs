@@ -52,6 +52,28 @@ public static class Ui
     /// </summary>
     public static void SetGroupBar(string group, Func<Control> build) => GroupBars[group] = build;
 
+    /// <summary>
+    /// Opens a dialog window (a picker, a chooser) centred over the Meridian window. On a phone it is
+    /// shrunk to fit the screen, which is far smaller than a desktop window; elsewhere it opens at
+    /// its own size. Use instead of <c>Window.PopupCentered()</c>.
+    /// </summary>
+    public static void PopupFitted(Window window)
+    {
+        if (!MeridianInfo.IsMobile)
+        {
+            window.PopupCentered();
+            return;
+        }
+        const int margin = 6;
+        Viewport host = (window.IsInsideTree() ? window.GetParent()?.GetViewport() : null) ?? window.GetTree()?.Root ?? (Viewport)window; // the window it opens in
+        Vector2 area = host.GetVisibleRect().Size;
+        window.MinSize = Vector2I.Zero;
+        var size = new Vector2I(
+            (int)Math.Max(200, Math.Min(window.Size.X, area.X - 2 * margin)),
+            (int)Math.Max(160, Math.Min(window.Size.Y, area.Y - 2 * margin)));
+        window.PopupCentered(size);
+    }
+
     /// <summary>Shows a short message in the window's status bar.</summary>
     public static void Toast(string message, ToastKind kind = ToastKind.Info)
     {
