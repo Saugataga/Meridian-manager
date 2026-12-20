@@ -50,6 +50,7 @@ internal static class CombatFeature
 
     private const string Session = "Cultivation.Sim.Combat.CombatSession";
     private const string Sys = "Cultivation.Sim.Combat.CombatSystem";
+    private const string Rings = "Cultivation.Sim.Systems.StorageRings";
 
     private static Settings S => HeavenDefierMod.Settings;
 
@@ -89,7 +90,12 @@ internal static class CombatFeature
         Hooks.Patch(h, EpiphanyFeature, "Cultivation.Sim.Combat.BattleEpiphany:RoundEnd", me, prefix: nameof(EpiphanyPrefix));
 
         Hooks.Patch(h, PlunderFeature, $"{Sys}:Loot", me, prefix: nameof(PlunderPrefix));
-        Hooks.Patch(h, StonesFeature, $"{Sys}:Loot", me, prefix: nameof(StonesPrefix), postfix: nameof(StonesPostfix));
+        // Since 0.14 Loot hands the player a storage ring to search (StorageRings.Open, a setting on by
+        // default) or a sealed ring: the stones change hands where they are taken, not in Loot.
+        Hooks.Patch(h, StonesFeature, $"{Sys}:TakeAtOnce", me, prefix: nameof(StonesPrefix), postfix: nameof(StonesPostfix));
+        Hooks.Patch(h, StonesFeature, $"{Rings}:TakeSealed", me, prefix: nameof(SealedStonesPrefix), postfix: nameof(SealedStonesPostfix));
+        Hooks.Patch(h, StonesFeature, $"{Rings}:Take", me, prefix: nameof(SearchStonesPrefix), postfix: nameof(SearchStonesPostfix),
+            args: new[] { typeof(World), typeof(Character), typeof(Cultivation.Sim.Systems.StorageRings.Search), typeof(IReadOnlyList<Cultivation.Sim.Systems.StorageRings.Find>) });
 
         // The game's own end-of-fight check: private.
         try
@@ -248,6 +254,7 @@ internal static class CombatFeature
         if (!S.CombatSureEscape || action.Type != CombatActionType.Flee || !IsPlayer(actor) || actor.Resonating || __instance.Over)
             return true;
         actor.Fled = true;
+        __instance.Acts.Add(new ActMark(__instance.Lines.Count, actor.C.Id, action)); // the battle screen's arena plays it (0.14)
         __instance.Lines.Add(new CombatLine(actor.C.FullName + " flees the battle!", CombatLineKind.Info));
         return false;
     }
@@ -292,6 +299,7 @@ internal static class CombatFeature
             WeaponIntent.Gain(c.C, WeaponIntent.KindOf(art.Form), BattleEpiphany.IntentBlows);
         string seen = dao is { } shown ? $", the Dao of {shown}" : "";
         s.Lines.Add(new CombatLine($"In the press of battle, something in {c.C.FullName} breaks open: for a breath they see the whole of it{seen}. Their blows strike half again as hard.", CombatLineKind.Heavy));
+        StageNecks.Push(world, c.C, "a battle epiphany"); // since 0.14: an epiphany pushes a minor bottleneck on
         return false;
     }
 
@@ -313,6 +321,20 @@ internal static class CombatFeature
         long taken = __state - loser.SpiritStones;
         if (taken > 0)
             winner.SpiritStones += (long)(taken * (S.CombatStones - 1));
+    }
+
+    private static void SealedStonesPrefix(Character owner, out long __state) => __state = owner.SpiritStones;
+
+    private static void SealedStonesPostfix(Character p, Character owner, long __state) => StonesPostfix(p, owner, __state);
+
+    /// <summary>The stones the player picks from a searched ring.</summary>
+    private static void SearchStonesPrefix(World world, Cultivation.Sim.Systems.StorageRings.Search s, out long __state) =>
+        __state = world.Characters.TryGetValue(s.OwnerId, out Character? owner) ? owner.SpiritStones : 0;
+
+    private static void SearchStonesPostfix(World world, Character p, Cultivation.Sim.Systems.StorageRings.Search s, long __state)
+    {
+        if (world.Characters.TryGetValue(s.OwnerId, out Character? owner))
+            StonesPostfix(p, owner, __state);
     }
 
     // --- Fights settled unseen -------------------------------------------------------------------
@@ -390,6 +412,11 @@ internal static class CombatFeature
         {
             if (s.Spar)
                 f.Surrendered = true;
+            else if (f.Host is { } host) // since 0.14 a host (an army fighting as one) is down when its heads are
+            {
+                host.Killed += host.Heads;
+                host.Heads = 0;
+            }
             else
             {
                 f.C.Body.Blood = Math.Min(f.C.Body.Blood, 25);

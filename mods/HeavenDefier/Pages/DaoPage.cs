@@ -34,7 +34,7 @@ internal sealed class DaoPage : IPage
                 () => S.InstantDao,
                 on => HeavenDefierMod.Set(() => S.InstantDao = on, $"Instant insight {(on ? "on" : "off")}"))
             .Unavailable(Hooks.Why(DaoFeature.InstantFeature))
-            .Toggle("Unbound devotion", "A vow to one dao holds every other at 20 insight. On: the others grow to 100 as before, and the vow keeps its gifts.",
+            .Toggle("Unbound devotion", "A vow to one dao lays every other down to 20 insight and holds it there. On: the others keep what they hold and grow to 100 as before, and the vow keeps its gifts.",
                 () => S.UnboundDevotion,
                 on => HeavenDefierMod.Set(() => S.UnboundDevotion = on, $"Unbound devotion {(on ? "on" : "off")}"))
             .Unavailable(Hooks.Why(DaoFeature.DevotionFeature));

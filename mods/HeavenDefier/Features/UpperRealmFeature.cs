@@ -125,7 +125,8 @@ internal static class UpperRealmFeature
             return "Step out of the inner world first.";
         if ((world.IsPlayer(c) && world.Expedition != null) || SecretRealms.Inside(world, c))
             return "Not from inside a secret realm.";
-        return null;
+        // A world capped below True Immortal holds everyone to its cap yearly and on load (0.14.8).
+        return WorldLimits.UpperClosed(world);
     }
 
     /// <summary>
