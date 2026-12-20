@@ -19,7 +19,7 @@ namespace HeavenDefier.Features;
 /// kills, a soul invading the player's body is always thrown out, and in a fight the player's
 /// body is held together before the fight checks who has fallen.
 ///
-/// Damage: all wounds go through Body (Damage, DamageSpiritual, Sever, Strain, Bleed); a Body
+/// Damage: all wounds go through Body (Damage, DamageSpiritual, Sever, Strain, Bleed, Crush); a Body
 /// does not know its owner, so we compare it with the player's. Afflictions all go through
 /// Afflictions.Inflict. Some combat effects set blood directly; it is topped up as each round ends.
 ///
@@ -31,6 +31,7 @@ internal static class SurvivalFeature
     public const string UndyingFeature = "body.undying";
     public const string UnharmedFeature = "body.unharmed";
     public const string AgelessFeature = "body.ageless";
+    private const string UnharmedGuFeature = "body.unharmed-gu";
 
     private static Settings S => HeavenDefierMod.Settings;
 
@@ -53,9 +54,15 @@ internal static class SurvivalFeature
         Hooks.Patch(h, UnharmedFeature, $"{body}:Sever", me, prefix: nameof(SeverPrefix));
         Hooks.Patch(h, UnharmedFeature, $"{body}:Strain", me, prefix: nameof(StrainPrefix));
         Hooks.Patch(h, UnharmedFeature, $"{body}:Bleed", me, prefix: nameof(BleedPrefix));
+        // Since 0.14: a realm's weight driving a blow home, a fight opened by a crushing realm and a
+        // self-detonation's blast wear the whole body down at once.
+        Hooks.Patch(h, UnharmedFeature, $"{body}:Crush", me, prefix: nameof(CrushPrefix));
         Hooks.Patch(h, UnharmedFeature, "Cultivation.Sim.Bodies.Afflictions:Inflict", me, prefix: nameof(InflictPrefix));
         Hooks.Patch(h, UnharmedFeature, $"{session}:CheckEnd", me, prefix: nameof(RoundEndPrefix));
         Hooks.Patch(h, UnharmedFeature, $"{session}:QuickResolve", me, postfix: nameof(QuickResolveUnharmedPostfix));
+        // Since 0.14.8 a gu lodged in the body feeds on the heart's blood each month, and one biting
+        // the sea of consciousness wears that part down directly, not through Body.
+        Hooks.Patch(h, UnharmedGuFeature, "Cultivation.Sim.Professions.GuPlaces:Monthly", me, prefix: nameof(GuMonthPrefix), postfix: nameof(GuMonthPostfix));
 
         Hooks.Patch(h, AgelessFeature, $"{life}:CheckLifespan", me, prefix: nameof(CheckLifespanPrefix));
     }
@@ -166,6 +173,8 @@ internal static class SurvivalFeature
 
     private static bool SeverPrefix(Body __instance) => !IsPlayerBody(__instance);
 
+    private static bool CrushPrefix(Body __instance) => !IsPlayerBody(__instance);
+
     private static bool StrainPrefix(Body __instance, ref BodyPart? __result)
     {
         if (!IsPlayerBody(__instance))
@@ -195,6 +204,22 @@ internal static class SurvivalFeature
     }
 
     private static void QuickResolveUnharmedPostfix(CombatSession __instance) => RoundEndPrefix(__instance);
+
+    private static void GuMonthPrefix(out (Body? Body, double Blood, double Sea) __state)
+    {
+        Body? body = S.Unharmed && Game.Player is { } p ? p.Body : null;
+        __state = (body, body?.Blood ?? 0, body?.Find("sea_of_consciousness")?.Integrity ?? 0);
+    }
+
+    /// <summary>What the player's lodged gu fed on or bit this month is given back.</summary>
+    private static void GuMonthPostfix((Body? Body, double Blood, double Sea) __state)
+    {
+        if (__state.Body is not { } body || !IsPlayerBody(body))
+            return;
+        body.Blood = Math.Max(body.Blood, __state.Blood);
+        if (body.Find("sea_of_consciousness") is { Lost: false } sea)
+            sea.Integrity = Math.Max(sea.Integrity, __state.Sea);
+    }
 
     private static void Staunch(Body body)
     {

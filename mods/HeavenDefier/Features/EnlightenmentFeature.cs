@@ -46,6 +46,7 @@ internal static class EnlightenmentFeature
     {
         c.EnlightenedSince = world.Date;
         world.Note(c, Enlightenment.Arrived, LogCategory.Cultivation, notable: true);
+        LifeRecord.Mark(world, c, LifeEvent.Enlightenment); // since 0.14: the life story records it
         Teachings.Deed(world, c, Teaching.Daoism, 10.0, "an enlightenment");
     }
 }

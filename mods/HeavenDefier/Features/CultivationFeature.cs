@@ -59,7 +59,9 @@ internal static class CultivationFeature
             args: new[] { typeof(Cultivation.Sim.Characters.Character), typeof(Cultivation.Sim.Cultivation.RealmInfo), typeof(double) });
         Hooks.Patch(h, SureFeature, $"{system}:CompleteTribulation", me, prefix: nameof(CompleteTribulationPrefix));
 
-        Hooks.Patch(h, QualityFeature, "Cultivation.Sim.Cultivation.BreakthroughQuality:Record", me, postfix: nameof(RecordPostfix));
+        Hooks.Patch(h, QualityFeature, "Cultivation.Sim.Cultivation.BreakthroughQuality:Record", me, postfix: nameof(RecordPostfix),
+            // The core overload: since 0.13.99 the (World, Character, MajorRealm) form calls it with an out "prepared".
+            args: new[] { typeof(World), typeof(Character), typeof(MajorRealm), typeof(double).MakeByRefType() });
 
         // The game's own success path (realm, stage, quality, lifespan, core, divine sense...): private.
         try

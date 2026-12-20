@@ -56,6 +56,10 @@ internal static class ThreeBodiesFeature
         {
             if (p == active || !c.Walks(p))
                 continue;
+            // Since 0.14 a minor bottleneck cuts a path's gain to a fifth until slow months wear it
+            // through; the game wears down only the focus's, so the months wear these too.
+            if (c.StateOf(p) is { } state)
+                StageNecks.Grind(world, c, state, months);
             double gain = CultivationSystem.MonthlyQiGain(world, c, p) * months * pace;
             if (gain > 0)
                 CultivationSystem.AddQi(world, c, gain, p);
