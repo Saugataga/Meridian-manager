@@ -1,0 +1,9 @@
+{
+  "id": "meridian.wanderer",
+  "name": "Wanderer",
+  "version": "0.1.0",
+  "author": "Meridian",
+  "description": "Walk the world: a detailed map of the land, its roads, towns and sects, drawn from your world and built around you as you go.",
+  "assembly": "Wanderer.dll",
+  "meridian": "0.1.0"
+}

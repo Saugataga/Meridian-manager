@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(GameTargetFramework)</TargetFramework>
+    <AssemblyName>Wanderer</AssemblyName>
+    <RootNamespace>Wanderer</RootNamespace>
+    <ModId>meridian.wanderer</ModId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The preview tool renders map images from a save, outside the game. -->
+    <InternalsVisibleTo Include="Wanderer.Preview" />
+  </ItemGroup>
+
+  <Import Project="..\..\Mod.targets" />
+</Project>
