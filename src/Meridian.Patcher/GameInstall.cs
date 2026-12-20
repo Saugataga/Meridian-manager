@@ -33,5 +33,3 @@ public sealed class GameInstall
         return new GameInstall(gameDir, dataDir);
     }
 }
-
-public sealed class PatcherException(string message) : Exception(message);

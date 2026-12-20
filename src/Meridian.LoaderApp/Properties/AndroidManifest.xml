@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Installs the patched game it builds (the player confirms each install). -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+  <!-- Offers to uninstall an old Meridian copy signed with another key (the player confirms). -->
+  <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+  <!-- Android 11+ hides other apps unless named here: the official game and its Meridian copy. -->
+  <queries>
+    <package android:name="com.ascensionsandbox.game" />
+    <package android:name="com.ascensionsandbox.game.meridian" />
+  </queries>
+
+  <application android:label="Meridian Loader" android:icon="@drawable/icon" android:allowBackup="false" android:supportsRtl="true" />
+</manifest>

@@ -30,7 +30,7 @@ namespace Meridian.Patcher;
 /// </list>
 /// Nothing else in Harmony is changed.
 /// </summary>
-internal static class HarmonyFix
+public static class HarmonyFix
 {
     private const string TypeName = "MonoMod.Utils.Extensions";
     private const string MethodName = "DetectMonoAssemblyNameHasNameFlags";

@@ -61,7 +61,7 @@ public static class Installer
         PatchState patch;
         try
         {
-            patch = GamePatcher.GetState(game);
+            patch = DesktopPatcher.GetState(game);
         }
         catch (Exception e)
         {
@@ -115,7 +115,7 @@ public static class Installer
         Directory.CreateDirectory(LogsDir(game));
         Directory.CreateDirectory(ConfigDir(game));
 
-        GamePatcher.Patch(game);
+        DesktopPatcher.Patch(game);
     }
 
     /// <summary>
@@ -216,7 +216,7 @@ public static class Installer
     public static void Uninstall(GameInstall game, bool deleteEverything)
     {
         GameProcess.ThrowIfRunning(game);
-        GamePatcher.Restore(game);
+        DesktopPatcher.Restore(game);
 
         if (deleteEverything)
         {

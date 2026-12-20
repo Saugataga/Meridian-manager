@@ -9,6 +9,7 @@
     <Project Path="tools/Meridian.Manager/Meridian.Manager.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Meridian.ApkPatch/Meridian.ApkPatch.csproj" />
     <Project Path="src/Meridian.Patcher/Meridian.Patcher.csproj" />
     <Project Path="src/Meridian/Meridian.csproj" />
   </Folder>

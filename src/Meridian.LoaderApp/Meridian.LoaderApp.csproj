@@ -1,0 +1,71 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Meridian Loader for Android: patches the official Ascension Sandbox the player already has
+    (or an APK file they pick) on the phone itself, with Meridian and the mods they choose, and
+    installs the result beside the real game. Ships no game files.
+
+    Build (see tools/android/README.md):
+      dotnet publish src/Meridian.LoaderApp -c Release -f net10.0-android
+    Meridian, the Android-fixed Harmony and Heaven Defier are built from this repository and put
+    into the app's assets (payload/) by the MeridianPayload target below.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <!-- The game needs Android 7.0 (minSdk 24); so does the loader. -->
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>MeridianLoader</AssemblyName>
+    <RootNamespace>Meridian.LoaderApp</RootNamespace>
+    <ApplicationId>io.github.saugataga.meridianloader</ApplicationId>
+    <ApplicationTitle>Meridian Loader</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>$(MeridianVersion)</ApplicationDisplayVersion>
+    <!-- One architecture: the game ships arm64 only. -->
+    <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <TrimMode>partial</TrimMode>
+    <!-- partial: only assemblies marked trimmable are trimmed (Mono.Cecil is kept whole). -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Harmony build used inside the game on Android (see tools/android/make-apk.ps1). -->
+    <PayloadHarmonyVersion>3.0.0-rc.10</PayloadHarmonyVersion>
+    <MeridianPayloadDir>$(MSBuildProjectDirectory)\obj\payload\</MeridianPayloadDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Meridian.ApkPatch\Meridian.ApkPatch.csproj" />
+  </ItemGroup>
+
+  <!--
+    Builds Meridian, Heaven Defier and the patcher (in their own processes, so this project's
+    Android properties do not leak into them), fixes Harmony for Android, and adds the results as
+    assets: payload/Meridian.dll, payload/0Harmony.dll, payload/mods/<id>/...
+    Skip with -p:SkipMeridianPayload=true (then obj/payload must already hold them).
+  -->
+  <Target Name="MeridianPayload" BeforeTargets="BeforeBuild" Condition="'$(SkipMeridianPayload)' != 'true'">
+    <PropertyGroup>
+      <_Dotnet>$(DOTNET_HOST_PATH)</_Dotnet>
+      <_Dotnet Condition="'$(_Dotnet)' == ''">dotnet</_Dotnet>
+      <_Root>$(MSBuildProjectDirectory)\..\..</_Root>
+      <_Bin>$(MeridianPayloadDir)build\</_Bin>
+      <_Common>-c Release -p:DeployToGame=false -p:HarmonyVersion=$(PayloadHarmonyVersion) -nologo -v q</_Common>
+    </PropertyGroup>
+    <RemoveDir Directories="$(MeridianPayloadDir)assets" />
+    <Exec Command="&quot;$(_Dotnet)&quot; build &quot;$(_Root)\src\Meridian\Meridian.csproj&quot; -o &quot;$(_Bin)meridian&quot; $(_Common)" />
+    <Exec Command="&quot;$(_Dotnet)&quot; build &quot;$(_Root)\mods\HeavenDefier\HeavenDefier.csproj&quot; -o &quot;$(_Bin)heavendefier&quot; $(_Common)" />
+    <Exec Command="&quot;$(_Dotnet)&quot; build &quot;$(_Root)\src\Meridian.Patcher\Meridian.Patcher.csproj&quot; -o &quot;$(_Bin)patcher&quot; -c Release -nologo -v q" />
+    <MakeDir Directories="$(MeridianPayloadDir)assets\mods\meridian.heavendefier" />
+    <!-- Exit code 3: already fixed. -->
+    <Exec Command="&quot;$(_Dotnet)&quot; &quot;$(_Bin)patcher\Meridian.Patcher.dll&quot; fix-harmony &quot;$(_Bin)meridian\0Harmony.dll&quot; &quot;$(MeridianPayloadDir)assets\0Harmony.dll&quot;" />
+    <Copy SourceFiles="$(_Bin)meridian\Meridian.dll" DestinationFolder="$(MeridianPayloadDir)assets" />
+    <Copy SourceFiles="$(_Bin)heavendefier\HeavenDefier.dll;$(_Root)\mods\HeavenDefier\manifest.json" DestinationFolder="$(MeridianPayloadDir)assets\mods\meridian.heavendefier" />
+    <WriteLinesToFile File="$(MeridianPayloadDir)assets\meridian-version.txt" Lines="$(MeridianVersion)" Overwrite="true" />
+  </Target>
+
+  <Target Name="MeridianPayloadAssets" AfterTargets="MeridianPayload" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('$(MeridianPayloadDir)assets\Meridian.dll')" Text="The Meridian payload is missing: build without -p:SkipMeridianPayload=true." />
+    <ItemGroup>
+      <_MeridianPayloadFile Include="$(MeridianPayloadDir)assets\**\*" />
+      <AndroidAsset Include="@(_MeridianPayloadFile)" Link="Assets\payload\%(_MeridianPayloadFile.RecursiveDir)%(_MeridianPayloadFile.Filename)%(_MeridianPayloadFile.Extension)" />
+    </ItemGroup>
+  </Target>
+</Project>

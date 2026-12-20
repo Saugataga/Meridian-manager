@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Builds a Meridian copy of the game's Android APK, on a PC (Meridian.Patcher make-apk) or on the
+    phone itself (Meridian Loader): patches SandboxCultivation.dll, adds Meridian, Harmony and mods
+    to the .NET publish folder, renames the package, aligns and signs (APK Signature Scheme v2 + v3).
+    No Godot or Android references: plain .NET, usable from net8.0 on Windows and net10.0-android.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Meridian.ApkPatch</AssemblyName>
+    <RootNamespace>Meridian.ApkPatch</RootNamespace>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+  </ItemGroup>
+</Project>

@@ -49,41 +49,11 @@ public static class GamePatcher
     private const string EntryType = "GodotPlugins.Game.Main";
     private const string EntryMethod = "InitializeFromGameProject";
 
-    public static PatchState GetState(GameInstall game) => GetState(game.GameAssemblyPath, game.DataDir);
-
     /// <summary>State of a game assembly file; <paramref name="referenceDir"/> holds its dependencies (default: its own folder).</summary>
     public static PatchState GetState(string assemblyPath, string? referenceDir = null)
     {
-        using var module = ReadModule(referenceDir ?? DirOf(assemblyPath), new MemoryStream(File.ReadAllBytes(assemblyPath)));
+        using var module = ReadModule(FolderResolver(referenceDir ?? DirOf(assemblyPath)), new MemoryStream(File.ReadAllBytes(assemblyPath)));
         return IsPatched(module) ? PatchState.Patched : PatchState.Unpatched;
-    }
-
-    /// <summary>Patches the game. Returns false if it was already patched.</summary>
-    public static bool Patch(GameInstall game)
-    {
-        byte[] original = File.ReadAllBytes(game.GameAssemblyPath);
-        byte[]? patched = PatchBytes(original, game.DataDir);
-        if (patched == null)
-            return false;
-
-        EnsureWritable(game);
-
-        // The file on disk is the game's own, unpatched build (fresh install or a game update):
-        // it becomes the backup that Restore puts back.
-        File.WriteAllBytes(game.BackupPath, original);
-
-        string temp = game.GameAssemblyPath + ".meridian-tmp";
-        try
-        {
-            File.WriteAllBytes(temp, patched);
-            File.Move(temp, game.GameAssemblyPath, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temp))
-                File.Delete(temp);
-        }
-        return true;
     }
 
     /// <summary>
@@ -102,15 +72,22 @@ public static class GamePatcher
     }
 
     /// <summary>Returns the patched assembly, or null if <paramref name="original"/> is already patched.</summary>
-    public static byte[]? PatchBytes(byte[] original, string referenceDir, bool android = false)
+    public static byte[]? PatchBytes(byte[] original, string referenceDir, bool android = false) =>
+        PatchBytes(original, FolderResolver(referenceDir), android);
+
+    /// <summary>
+    /// Returns the patched assembly, or null if <paramref name="original"/> is already patched.
+    /// <paramref name="resolver"/> finds the assemblies it references (e.g. inside an APK).
+    /// </summary>
+    public static byte[]? PatchBytes(byte[] original, IAssemblyResolver resolver, bool android = false)
     {
-        using (var probe = ReadModule(referenceDir, new MemoryStream(original)))
+        using (var probe = ReadModule(resolver, new MemoryStream(original)))
         {
             if (IsPatched(probe))
                 return null;
         }
 
-        using var module = ReadModule(referenceDir, new MemoryStream(original));
+        using var module = ReadModule(resolver, new MemoryStream(original));
         Inject(module);
         if (android)
             InjectEngineReady(module);
@@ -121,41 +98,18 @@ public static class GamePatcher
 
     private static string DirOf(string path) => Path.GetDirectoryName(Path.GetFullPath(path))!;
 
-    /// <summary>Fails early, with a clear message, when the game (or anything else) holds the assembly open.</summary>
-    private static void EnsureWritable(GameInstall game)
-    {
-        try
-        {
-            using var _ = new FileStream(game.GameAssemblyPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            throw new PatcherException("The game's files are in use. Close Ascension Sandbox and try again.");
-        }
-    }
-
-    /// <summary>Puts the original game assembly back. Returns false if there was nothing to restore.</summary>
-    public static bool Restore(GameInstall game)
-    {
-        if (GetState(game) == PatchState.Unpatched)
-            return false;
-        if (!File.Exists(game.BackupPath))
-            throw new PatcherException("The game is patched but the backup is missing. Verify the game files in your launcher to restore it.");
-
-        EnsureWritable(game);
-        File.Copy(game.BackupPath, game.GameAssemblyPath, overwrite: true);
-        return true;
-    }
-
-    /// <summary>Reads a game assembly, resolving its references from the game's own data folder.</summary>
-    private static ModuleDefinition ReadModule(string referenceDir, Stream stream)
+    /// <summary>Resolves references from one folder only (the game's own data folder).</summary>
+    public static IAssemblyResolver FolderResolver(string referenceDir)
     {
         var resolver = new DefaultAssemblyResolver();
         foreach (string dir in resolver.GetSearchDirectories())
             resolver.RemoveSearchDirectory(dir);
         resolver.AddSearchDirectory(referenceDir);
-        return ModuleDefinition.ReadModule(stream, new ReaderParameters { ReadSymbols = false, InMemory = true, AssemblyResolver = resolver });
+        return resolver;
     }
+
+    private static ModuleDefinition ReadModule(IAssemblyResolver resolver, Stream stream) =>
+        ModuleDefinition.ReadModule(stream, new ReaderParameters { ReadSymbols = false, InMemory = true, AssemblyResolver = resolver });
 
     private static MethodDefinition FindEntry(ModuleDefinition module)
     {

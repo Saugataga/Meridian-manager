@@ -1,31 +1,37 @@
 <#
 .SYNOPSIS
-  Builds a Meridian APK for Android from the game's original APK: a second app, installed side by
-  side with the original, that starts Meridian and shows on screen whether it (and Harmony) work.
+  Builds a Meridian APK for Android from the game's original APK on a PC: a second app, installed
+  side by side with the original. (Players can do the same on the phone with the Meridian Loader
+  app, src/Meridian.LoaderApp, which runs the same code.)
 
 .DESCRIPTION
   1. Builds Meridian, Heaven Defier and the patcher with Harmony 3 (its MonoMod has an ARM64
      backend). Never deploys to a game folder. Fixes that Harmony for Android's .NET (Meridian.Patcher
-     fix-harmony: see src/Meridian.Patcher/HarmonyFix.cs).
-  2. Patches SandboxCultivation.dll from the APK (Meridian.Patcher patch-file), including the call
-     that starts the loader once the engine is up.
-  3. make_apk.py: puts Meridian.dll, 0Harmony.dll and the mods into the APK's .NET publish folder
+     fix-harmony: see src/Meridian.ApkPatch/HarmonyFix.cs).
+  2. Meridian.Patcher make-apk (src/Meridian.ApkPatch/ApkPatcher.cs) does the rest in one pass:
+     patches SandboxCultivation.dll (with the call that starts the loader once the engine is up),
+     puts Meridian.dll, 0Harmony.dll and the mods into the APK's .NET publish folder
      (assets/.godot/mono/publish/<arch>), updates Godot's sparse pack index and the publish
-     manifest, renames the package (<package>.meridian) and the app label, drops the old signature.
-  4. zipalign (-p: page-aligned .so) and apksigner (v1+v2+v3) with a dev keystore, created on
-     first use with the JDK's keytool. Then verifies the result.
+     manifest, renames the package (<package>.meridian) and the app label, drops the old signature,
+     aligns (as zipalign -p 4) and signs (APK Signature Scheme v2 + v3; the game needs Android 7+,
+     so no v1) with a dev keystore, created on first use with the JDK's keytool.
+  3. Verifies the result with Google's apksigner, zipalign and aapt2, and make_apk.py verify.
 
   Android build-tools (zipalign, apksigner, aapt2) come from Google's repository:
   https://dl.google.com/android/repository/build-tools_r37_windows.zip, unpacked into
-  <OutDir>\tools\build-tools.
+  <OutDir>\tools\build-tools. They are only used to check the APK.
+
+  tools/android/make_apk.py build is the earlier Python version of step 2, kept for reference;
+  make_apk.py verify is still used as an independent check.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools/android/make-apk.ps1
+  powershell -ExecutionPolicy Bypass -File tools/android/make-apk.ps1 -Apk E:\aiconverse\AscensionSandbox-0.14.8-android.apk
 #>
 param(
-    [string]$Apk = "E:\aiconverse\AscensionSandbox-0.13.93-android.apk",
+    [string]$Apk = "E:\aiconverse\AscensionSandbox-0.14.8-android.apk",
     [string]$OutDir = "E:\aiconverse\meridian-android",
-    [string]$OutName = "AscensionSandbox-0.13.93-meridian.apk",
+    # Default: AscensionSandbox-<game version>-meridian.apk
+    [string]$OutName = "",
     [string]$PackageSuffix = ".meridian",
     [string]$Label = "Ascension Sandbox (Meridian)",
     [string]$HarmonyVersion = "3.0.0-rc.10",
@@ -63,42 +69,16 @@ Invoke-Checked "dotnet" (@("build", (Join-Path $root "src/Meridian.Patcher/Merid
 $harmony = Join-Path $work "0Harmony.dll"
 Invoke-Checked "dotnet" @((Join-Path $bin "patcher\Meridian.Patcher.dll"), "fix-harmony", "$bin\meridian\0Harmony.dll", $harmony)
 
-# --- 2. Patch the game assembly -------------------------------------------------------------------------
-# The patcher resolves the game's references from the APK's own publish folder.
-$ref = Join-Path $work "publish-original"
-New-Item -ItemType Directory -Force $ref | Out-Null
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip = [IO.Compression.ZipFile]::OpenRead($Apk)
-try {
-    $publish = $null
-    foreach ($entry in $zip.Entries) {
-        if ($entry.FullName -match '^(assets/\.godot/mono/publish/[^/]+)/[^/]+\.dll$') {
-            $publish = $Matches[1]
-            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $ref $entry.Name), $true)
-        }
-    }
-} finally { $zip.Dispose() }
-if (-not $publish) { throw "No .NET publish folder in $Apk" }
-Write-Host "Publish folder: $publish"
-$patched = Join-Path $work "SandboxCultivation.dll"
-Invoke-Checked "dotnet" @((Join-Path $bin "patcher\Meridian.Patcher.dll"), "patch-file", (Join-Path $ref "SandboxCultivation.dll"), $patched, $ref)
-
-# --- 3. Assemble the APK --------------------------------------------------------------------------------
-$unsigned = Join-Path $work "unsigned.apk"
-$assets = @(
-    "publish/SandboxCultivation.dll=$patched",
-    "publish/Meridian.dll=$bin\meridian\Meridian.dll",
-    "publish/0Harmony.dll=$harmony",
-    "publish/Meridian/mods/meridian.heavendefier/HeavenDefier.dll=$bin\heavendefier\HeavenDefier.dll",
-    "publish/Meridian/mods/meridian.heavendefier/manifest.json=$root\mods\HeavenDefier\manifest.json"
-)
-$pyArgs = @("-I", (Join-Path $PSScriptRoot "make_apk.py"), "build", "--apk", $Apk, "--out", $unsigned, "--package-suffix", $PackageSuffix, "--label", $Label)
-foreach ($a in $assets) { $pyArgs += @("--asset", $a) }
-Invoke-Checked $Python $pyArgs
-
-# --- 4. Align and sign ----------------------------------------------------------------------------------
-$aligned = Join-Path $work "aligned.apk"
-Invoke-Checked $zipalign @("-f", "-p", "4", $unsigned, $aligned)
+# --- 2. Build the APK -----------------------------------------------------------------------------------
+$patcher = Join-Path $bin "patcher\Meridian.Patcher.dll"
+if (-not $OutName) {
+    $version = ((& dotnet $patcher apk-info $Apk) | Where-Object { $_ -match '^Version:\s+(\S+)' } | ForEach-Object { $Matches[1] })
+    if (-not $version) { throw "Could not read the game version from $Apk" }
+    $OutName = "AscensionSandbox-$version-meridian.apk"
+}
+$mod = Join-Path $work "mods\meridian.heavendefier"
+New-Item -ItemType Directory -Force $mod | Out-Null
+Copy-Item "$bin\heavendefier\HeavenDefier.dll", "$root\mods\HeavenDefier\manifest.json" $mod
 
 $keystore = Join-Path $OutDir "meridian-dev.keystore"
 $passFile = Join-Path $OutDir "meridian-dev.keystore.password.txt"
@@ -115,17 +95,13 @@ if (-not (Test-Path $keystore)) {
 }
 
 $final = Join-Path $OutDir $OutName
-# minSdk is 24, where apksigner would skip v1 by default: ask for all three schemes.
-Invoke-Checked $apksigner @("sign", "--ks", $keystore, "--ks-key-alias", $alias, "--ks-pass", "file:$passFile",
-    "--v1-signing-enabled", "true", "--v2-signing-enabled", "true", "--v3-signing-enabled", "true", "--out", $final, $aligned)
-Remove-Item -Force -ErrorAction SilentlyContinue "$final.idsig"
+Invoke-Checked "dotnet" @($patcher, "make-apk", $Apk, $final, "--key", $keystore, "--key-pass-file", $passFile,
+    "--meridian", "$bin\meridian\Meridian.dll", "--harmony", $harmony, "--mod", $mod,
+    "--suffix", $PackageSuffix, "--label", $Label)
 
-# --- 5. Verify ------------------------------------------------------------------------------------------
+# --- 3. Verify ------------------------------------------------------------------------------------------
 Write-Host "`n== apksigner verify"
 Invoke-Checked $apksigner @("verify", "--verbose", "--print-certs", $final)
-# apksigner only reports v1 for devices that need it (minSdk < 24); check it explicitly too.
-Write-Host "`n== apksigner verify (as for Android 7.0 and older: v1)"
-Invoke-Checked $apksigner @("verify", "--min-sdk-version", "21", "--verbose", $final)
 Write-Host "`n== zipalign -c -p 4"
 Invoke-Checked $zipalign @("-c", "-p", "4", $final)
 Write-Host "zipalign: OK"

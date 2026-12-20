@@ -11,8 +11,17 @@ const string Usage = """
       Meridian.Patcher patch-file <SandboxCultivation.dll> <output.dll> [reference folder]
       Meridian.Patcher fix-harmony <0Harmony.dll> <output.dll>
 
+      Meridian.Patcher make-apk <game.apk> <output.apk> --key <key.pfx|key.pem> [--key-pass-file <file>]
+                                --meridian <Meridian.dll> --harmony <0Harmony.dll> [--mod <mod folder>]...
+                                [--suffix .meridian] [--label "Ascension Sandbox (Meridian)"]
+      Meridian.Patcher apk-info <game.apk>
+
     patch is safe to run again at any time: after a game update it backs up the new
     game files and re-applies the hook.
+
+    make-apk builds the Meridian APK from the official game APK: patched game code, Meridian,
+    Harmony (fixed for Android here if it is not yet) and the mods, renamed package, aligned and
+    signed (v2 + v3). A .pem key that does not exist yet is created.
 
     patch-file patches a loose game assembly (e.g. from an Android APK) into a new file;
     the reference folder holds the assemblies it references (default: the input's folder).
@@ -31,6 +40,16 @@ if (args.Length == 3 && args[0].Equals("fix-harmony", StringComparison.OrdinalIg
         Console.Error.WriteLine($"Error: {e.Message}");
         return 1;
     }
+}
+
+if (args.Length >= 1 && args[0].Equals("make-apk", StringComparison.OrdinalIgnoreCase))
+    return MakeApk.Run(args[1..]);
+
+if (args.Length == 2 && args[0].Equals("apk-info", StringComparison.OrdinalIgnoreCase))
+{
+    var info = Meridian.ApkPatch.ApkInfo.Read(args[1]);
+    Console.WriteLine($"Package:  {info.Package}\nVersion:  {info.VersionName} ({info.VersionCode})\nMinSdk:   {info.MinSdk}\nPublish:  {info.PublishDir}\nMeridian: {(info.HasMeridian ? "yes" : "no")}");
+    return 0;
 }
 
 if (args.Length is 3 or 4 && args[0].Equals("patch-file", StringComparison.OrdinalIgnoreCase))
@@ -62,16 +81,16 @@ try
     switch (args[0].ToLowerInvariant())
     {
         case "status":
-            Console.WriteLine($"State: {GamePatcher.GetState(game)}");
+            Console.WriteLine($"State: {DesktopPatcher.GetState(game)}");
             Console.WriteLine($"Meridian files: {(File.Exists(Path.Combine(game.MeridianDir, "Meridian.dll")) ? "installed" : "missing")}");
             return 0;
 
         case "patch":
-            Console.WriteLine(GamePatcher.Patch(game) ? "Patched. Backup saved next to the game assembly." : "Already patched, nothing to do.");
+            Console.WriteLine(DesktopPatcher.Patch(game) ? "Patched. Backup saved next to the game assembly." : "Already patched, nothing to do.");
             return 0;
 
         case "restore":
-            Console.WriteLine(GamePatcher.Restore(game) ? "Restored the original game assembly." : "Not patched, nothing to do.");
+            Console.WriteLine(DesktopPatcher.Restore(game) ? "Restored the original game assembly." : "Not patched, nothing to do.");
             return 0;
 
         default:
