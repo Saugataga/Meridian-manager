@@ -2,7 +2,7 @@
 
 A mod loader for **Ascension Sandbox**, with **Heaven Defier**, a trainer built on it, and **Meridian Manager**, a desktop app that installs and updates everything.
 
-Current version **0.3.2**. Made for Ascension Sandbox **0.14.8**. For an older game, use Meridian 0.3.1 (0.13.71 to 0.13.93). Windows, and Android through Meridian Loader.
+Current version **0.3.3**. Made for Ascension Sandbox **0.14.9** (also works on 0.14.8). For an older game, use Meridian 0.3.1 (0.13.71 to 0.13.93). Windows, and Android through Meridian Loader.
 
 - [Install](#install)
 - [Heaven Defier: every page](#heaven-defier-every-page)
