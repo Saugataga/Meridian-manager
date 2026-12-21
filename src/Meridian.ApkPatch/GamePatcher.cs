@@ -91,9 +91,43 @@ public static class GamePatcher
         Inject(module);
         if (android)
             InjectEngineReady(module);
+        DropReadyToRun(module);
         var patched = new MemoryStream();
         module.Write(patched);
         return patched.ToArray();
+    }
+
+    /// <summary>
+    /// Returns <paramref name="original"/> rewritten as plain IL, unchanged otherwise, or null if it
+    /// carries no ReadyToRun code (see <see cref="ReadyToRun"/>).
+    /// </summary>
+    public static byte[]? PlainIl(byte[] original, string referenceDir)
+    {
+        if (!ReadyToRun.IsOn(original))
+            return null;
+        using var module = ReadModule(FolderResolver(referenceDir), new MemoryStream(original));
+        DropReadyToRun(module);
+        var plain = new MemoryStream();
+        module.Write(plain);
+        return plain.ToArray();
+    }
+
+    /// <summary>The module id of an assembly file.</summary>
+    public static Guid Mvid(string assemblyPath, string referenceDir)
+    {
+        using var module = ReadModule(FolderResolver(referenceDir), new MemoryStream(File.ReadAllBytes(assemblyPath)));
+        return module.Mvid;
+    }
+
+    /// <summary>
+    /// ReadyToRun assemblies (0.14.9 on desktop) are flagged IL_LIBRARY instead of ILONLY, which
+    /// Cecil refuses to write ("Writing mixed-mode assemblies is not supported"). Cecil writes IL
+    /// only, so the result is marked ILONLY and the runtime compiles it, as before 0.14.9.
+    /// </summary>
+    private static void DropReadyToRun(ModuleDefinition module)
+    {
+        if ((module.Attributes & ModuleAttributes.ILLibrary) != 0)
+            module.Attributes = (module.Attributes | ModuleAttributes.ILOnly) & ~ModuleAttributes.ILLibrary;
     }
 
     private static string DirOf(string path) => Path.GetDirectoryName(Path.GetFullPath(path))!;
