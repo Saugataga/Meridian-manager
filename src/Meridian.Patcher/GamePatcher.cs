@@ -49,13 +49,18 @@ public static class GamePatcher
         using (var probe = ReadModule(game, new MemoryStream(original)))
         {
             if (IsPatched(probe))
-                return false;
+            {
+                EnsureWritable(game);
+                return TurnOffReadyToRun(game);
+            }
         }
 
         EnsureWritable(game);
+        TurnOffReadyToRun(game);
 
         using var module = ReadModule(game, new MemoryStream(original));
         Inject(module);
+        DropReadyToRun(module);
         var patched = new MemoryStream();
         module.Write(patched);
 
@@ -100,7 +105,79 @@ public static class GamePatcher
 
         EnsureWritable(game);
         File.Copy(game.BackupPath, game.GameAssemblyPath, overwrite: true);
+        foreach (string path in HookedAssemblies(game))
+            RestorePlainIl(game, path);
         return true;
+    }
+
+    /// <summary>The game's other assemblies that Heaven Defier and other mods hook.</summary>
+    private static IEnumerable<string> HookedAssemblies(GameInstall game) =>
+        new[] { "Cultivation.Sim.dll" }.Select(n => Path.Combine(game.DataDir, n)).Where(File.Exists);
+
+    /// <summary>
+    /// Rewrites the hooked assemblies that carry ReadyToRun code as plain IL, unchanged otherwise
+    /// (see <see cref="ReadyToRun"/>), keeping each original next to it. Returns whether any changed.
+    /// </summary>
+    private static bool TurnOffReadyToRun(GameInstall game)
+    {
+        bool changed = false;
+        foreach (string path in HookedAssemblies(game))
+        {
+            string backup = path + ".meridian-original";
+            byte[] original = File.ReadAllBytes(path);
+            if (!ReadyToRun.IsOn(original))
+                continue;
+            using var module = ReadModule(game, new MemoryStream(original));
+            DropReadyToRun(module);
+            var plain = new MemoryStream();
+            module.Write(plain);
+            File.WriteAllBytes(backup, original);
+            WriteReplacing(path, plain.ToArray());
+            changed = true;
+        }
+        return changed;
+    }
+
+    /// <summary>Puts back an original that <see cref="TurnOffReadyToRun"/> replaced (same module id), then drops the backup.</summary>
+    private static void RestorePlainIl(GameInstall game, string path)
+    {
+        string backup = path + ".meridian-original";
+        if (!File.Exists(backup))
+            return;
+        bool ours;
+        using (var current = ReadModule(game, path))
+        using (var saved = ReadModule(game, backup))
+            ours = current.Mvid == saved.Mvid && !ReadyToRun.IsOn(path);
+        if (ours)
+            File.Copy(backup, path, overwrite: true);
+        File.Delete(backup);
+    }
+
+    private static void WriteReplacing(string path, byte[] data)
+    {
+        string temp = path + ".meridian-tmp";
+        try
+        {
+            File.WriteAllBytes(temp, data);
+            File.Move(temp, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp))
+                File.Delete(temp);
+        }
+    }
+
+    /// <summary>
+    /// From 0.14.9 the game ships ReadyToRun assemblies: IL plus precompiled native code, flagged
+    /// IL_LIBRARY instead of ILONLY, which Cecil refuses to write ("Writing mixed-mode assemblies is
+    /// not supported"). Cecil writes IL only, so the patched file is marked ILONLY again and the
+    /// runtime compiles it as it did before 0.14.9. The native code was only a faster start.
+    /// </summary>
+    private static void DropReadyToRun(ModuleDefinition module)
+    {
+        if ((module.Attributes & ModuleAttributes.ILLibrary) != 0)
+            module.Attributes = (module.Attributes | ModuleAttributes.ILOnly) & ~ModuleAttributes.ILLibrary;
     }
 
     private static ModuleDefinition ReadModule(GameInstall game, string path) =>
