@@ -71,6 +71,7 @@ internal sealed class OriginsPage : IPage
         BuildRoot(page);
         BuildBody(page);
         BuildBlood(page);
+        BuildGifts(page);
         BuildNature(page);
         BuildDestinies(page);
         BuildIdentity(page);
@@ -437,6 +438,114 @@ internal sealed class OriginsPage : IPage
         {
             return null;
         }
+    }
+
+    // --- Inborn gifts: eyes, dao bone, soul nature ------------------------------------------------
+
+    private static readonly SpecialEyes[] EyeKinds = Enum.GetValues<SpecialEyes>();
+    private static readonly DaoBone[] BoneKinds = Enum.GetValues<DaoBone>();
+    private static readonly SoulNature[] SoulKinds = Enum.GetValues<SoulNature>();
+    private static readonly DaoPath[] DaoKinds = Enum.GetValues<DaoPath>();
+
+    /// <summary>The bones to add: each kind, and the plain Dao Bone once for every dao.</summary>
+    private static readonly (DaoBone Bone, DaoPath? Dao)[] BoneChoices = BoneKinds.Skip(1).Where(b => b != DaoBone.Plain).Select(b => (b, (DaoPath?)null))
+        .Concat(DaoKinds.Select(d => (DaoBone.Plain, (DaoPath?)d))).ToArray();
+
+    private static void BuildGifts(PageBuilder page)
+    {
+        page.Section("Inborn gifts", "Special eyes, a dao bone and a soul nature, each in its own place: one of each, as birth gives them. Eyes and bones can be torn out by a rite; a soul's nature passes on to a reborn soul.")
+            .RequiresJourney()
+            .Choice("Eyes", "Written into the eyes the character was born with.",
+                EyeKinds.Select(e => InbornGifts.Of(e).Name).ToArray(),
+                () => Who is { } c ? Array.IndexOf(EyeKinds, c.Eyes) : 0,
+                i => OnTarget((w, c) =>
+                {
+                    Features.InbornFeature.SetEyes(c, EyeKinds[i]);
+                    Ui.Toast(EyeKinds[i] == SpecialEyes.None ? $"{c.FullName} has ordinary eyes." : $"{c.FullName} has {InbornGifts.Of(EyeKinds[i]).Name}.", ToastKind.Success);
+                }))
+            .Text(() => Who is { } c ? GiftText(InbornGifts.Of(c.Eyes), "Ordinary eyes: they see what is there.") : "")
+            .Choice("Dao bone", "Set as birth sets it: the bone's daos open whole, all five concepts. Daos an old bone opened stay open, as when a rite takes a bone.",
+                BoneKinds.Select(b => b == DaoBone.Plain ? "Dao Bone (choose its dao)" : InbornGifts.Of(b).Name).ToArray(),
+                () => Who is { } c ? Array.IndexOf(BoneKinds, c.Bone) : 0,
+                i => OnTarget((w, c) =>
+                {
+                    Features.InbornFeature.SetBone(c, BoneKinds[i], null);
+                    Ui.Toast(c.Bone == DaoBone.None ? $"{c.FullName} has no dao bone." : $"{c.FullName} carries the {InbornGifts.BoneName(c)}.", ToastKind.Success);
+                }))
+            .Choice("Dao of the bone", "The dao written on a plain Dao Bone. Choosing one opens it whole, as at birth.",
+                DaoKinds.Select(d => d.ToString()).ToArray(),
+                () => Who is { BoneDao: { } d } ? Array.IndexOf(DaoKinds, d) : 0,
+                i => OnTarget((w, c) =>
+                {
+                    if (c.Bone != DaoBone.Plain)
+                    {
+                        Ui.Toast("Only the plain Dao Bone has a dao of its own. Choose it first.", ToastKind.Warning);
+                        return;
+                    }
+                    Features.InbornFeature.SetBone(c, DaoBone.Plain, DaoKinds[i]);
+                    Ui.Toast($"{c.FullName} carries the {InbornGifts.BoneName(c)}.", ToastKind.Success);
+                }))
+            .Text(() => Who is { } c ? GiftText(InbornGifts.Of(c.Bone), "No dao bone.", InbornGifts.BoneEffect(c.Bone, c.BoneDao)) : "")
+            .Choice("Soul nature", "The nature of the soul. The Heavy Soul and the Dull Soul take as well as give.",
+                SoulKinds.Select(s => InbornGifts.Of(s).Name).ToArray(),
+                () => Who is { } c ? Array.IndexOf(SoulKinds, c.SoulNature) : 0,
+                i => OnTarget((w, c) =>
+                {
+                    Features.InbornFeature.SetSoul(c, SoulKinds[i]);
+                    Ui.Toast(SoulKinds[i] == SoulNature.None ? $"{c.FullName} has an ordinary soul." : $"{c.FullName} has a {InbornGifts.Of(SoulKinds[i]).Name}.", ToastKind.Success);
+                }))
+            .Text(() => Who is { } c ? GiftText(InbornGifts.Of(c.SoulNature), "An ordinary soul.") : "");
+
+        string? why = Hooks.Why(Features.InbornFeature.StackFeature);
+        page.Section("Also carries", "More gifts on top of the chosen ones, each working as if born with it: the game asks of every gift whether one is held. A carried bone opens its daos as at birth. The gaze in a fight is still the chosen eyes' own, once a fight. Kept with this journey's save; a reborn soul does not take them along.")
+            .RequiresJourney()
+            .ChoiceAction("Add eyes", "Eyes carried beside the chosen ones.",
+                EyeKinds.Skip(1).Select(e => InbornGifts.Of(e).Name).ToArray(), "Add",
+                i => OnTarget((w, c) => Added(c, Features.InbornFeature.AddEyes(c, EyeKinds[i + 1]), InbornGifts.Of(EyeKinds[i + 1]).Name)))
+            .Unavailable(why)
+            .ChoiceAction("Add a bone", "A bone carried beside the chosen one. Its daos open whole.",
+                BoneChoices.Select(b => InbornGifts.BoneName(b.Bone, b.Dao)).ToArray(), "Add",
+                i => OnTarget((w, c) => Added(c, Features.InbornFeature.AddBone(c, BoneChoices[i].Bone, BoneChoices[i].Dao), InbornGifts.BoneName(BoneChoices[i].Bone, BoneChoices[i].Dao))))
+            .Unavailable(why)
+            .ChoiceAction("Add a soul", "A soul nature carried beside the chosen one. The Heavy Soul makes soul arts dearer; the Dull Soul halves insight.",
+                SoulKinds.Skip(1).Select(s => InbornGifts.Of(s).Name).ToArray(), "Add",
+                i => OnTarget((w, c) => Added(c, Features.InbornFeature.AddSoul(c, SoulKinds[i + 1]), InbornGifts.Of(SoulKinds[i + 1]).Name)))
+            .Unavailable(why)
+            .Button("Every gift but the drawbacks", "Adds every eye, every bone but the plain Dao Bone (it needs a dao: add it above), and every soul but the Heavy Soul and the Dull Soul.", "Add all", () => OnTarget((w, c) =>
+            {
+                int n = Features.InbornFeature.AddAllButDrawbacks(c);
+                Ui.Toast(n == 0 ? $"{c.FullName} already carries them all." : $"{c.FullName} carries {n} more gift{(n == 1 ? "" : "s")}.", ToastKind.Success);
+            }))
+            .Unavailable(why)
+            .Items(() => Who is { } c
+                    ? Features.InbornFeature.Rows(c).Select(r => new ListItem(r.Key, r.Name, Cap(r.Effect) + ".")).ToList()
+                    : Array.Empty<ListItem>(),
+                "Remove", key => OnTarget((w, c) =>
+                {
+                    if (Features.InbornFeature.Remove(c, key) is { } name)
+                        Ui.Toast($"{c.FullName} no longer carries the {name}." + (key.StartsWith("bone") ? " Its daos stay open." : ""), ToastKind.Success);
+                }), "Carries nothing beyond the chosen gifts.")
+            .Button("Carry none", "Drops every carried gift. Daos a carried bone opened stay open.", "Clear", () => OnTarget((w, c) =>
+            {
+                Features.InbornFeature.Clear(c);
+                Ui.Toast($"{c.FullName} carries only the chosen gifts.", ToastKind.Success);
+            }))
+            .Unavailable(why);
+    }
+
+    private static void Added(Character c, string? problem, string name)
+    {
+        if (problem != null)
+            Ui.Toast(problem, ToastKind.Info);
+        else
+            Ui.Toast($"{c.FullName} also carries the {name}.", ToastKind.Success);
+    }
+
+    /// <summary>The game's words and effect for a gift, as the character sheet shows them.</summary>
+    private static string GiftText(InbornGifts.Row row, string none, string? effect = null)
+    {
+        effect ??= row.Effect;
+        return effect.Length == 0 ? none : $"{row.Words} {Cap(effect)}.";
     }
 
     // --- Nature (traits) --------------------------------------------------------------------------
