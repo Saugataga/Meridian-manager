@@ -224,16 +224,19 @@ public sealed class SectionBuilder
         field.TextSubmitted += _ => Commit();
 
         HBoxContainer box = HBox(6, field, setButton);
-        Row(title, description, box);
-        Track(field);
-        Track(setButton);
+        var quickButtons = new List<Button>();
         foreach ((string label, double delta) in quick)
         {
             Button b = MakeButton(label);
             b.Pressed += () => Apply(title, () => set(Math.Clamp(get() + delta, min, max)));
             box.AddChild(b);
-            Track(b);
+            quickButtons.Add(b);
         }
+        Row(title, description, box);
+        Track(field);
+        Track(setButton);
+        foreach (Button b in quickButtons)
+            Track(b);
         page.Refreshers.Add(() =>
         {
             if (!field.HasFocus())
@@ -358,7 +361,9 @@ public sealed class SectionBuilder
                     string key = item.Key;
                     var text = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
                     text.AddThemeConstantOverride("separation", 0);
-                    var title = new Label();
+                    // The title wraps too: a long name ("Ten Thousand Battles Indestructible Body
+                    // Sutra") would otherwise hold the whole page wider than a phone's screen.
+                    Label title = PageBuilder.Wrapped("", "");
                     Label desc = PageBuilder.Wrapped("", Styles.Dim);
                     text.AddChild(title);
                     text.AddChild(desc);
@@ -403,9 +408,22 @@ public sealed class SectionBuilder
             var stack = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             stack.AddThemeConstantOverride("separation", 4);
             text.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            text.Visible = !string.IsNullOrEmpty(title) || desc != null; // no empty line above a bare list
             stack.AddChild(text);
-            control.SizeFlagsHorizontal = HasOption(control) ? Control.SizeFlags.ExpandFill : Control.SizeFlags.ShrinkBegin;
-            stack.AddChild(control);
+            if (control is HBoxContainer strip)
+            {
+                // Even on its own line a strip (a field, Set and quick buttons) can be wider than the
+                // screen, and one control wider than the column makes the whole page wider: every
+                // text on it then runs off the edge. So the strip wraps onto more lines.
+                HFlowContainer flow = Flowing(strip);
+                stack.AddChild(flow);
+                stack.AddChild(strip); // hidden, it hands on whatever is added to it later
+            }
+            else
+            {
+                control.SizeFlagsHorizontal = HasOption(control) ? Control.SizeFlags.ExpandFill : Control.SizeFlags.ShrinkBegin;
+                stack.AddChild(control);
+            }
             row = stack;
         }
         else
@@ -481,6 +499,48 @@ public sealed class SectionBuilder
     {
         toggle.SetPressedNoSignal(on);
         toggle.Text = on ? "On" : "Off";
+    }
+
+    /// <summary>
+    /// Phone: the controls of a strip move into a flow that fills the line and wraps, so a strip is
+    /// never wider than its widest control. A strip nested in it (e.g. quick buttons after a field and
+    /// Set) gives up its controls too, so they wrap one by one. The strip itself stays, hidden: a
+    /// control added to it later moves into the flow.
+    /// </summary>
+    private static HFlowContainer Flowing(HBoxContainer strip)
+    {
+        var flow = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        flow.AddThemeConstantOverride("h_separation", strip.GetThemeConstant("separation"));
+        flow.AddThemeConstantOverride("v_separation", 4);
+
+        void Take(Node box)
+        {
+            foreach (Node child in box.GetChildren())
+            {
+                box.RemoveChild(child);
+                if (child is HBoxContainer inner)
+                {
+                    Take(inner);
+                    inner.QueueFree();
+                    continue;
+                }
+                if (child is Control c)
+                    c.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+                flow.AddChild(child);
+            }
+        }
+
+        Take(strip);
+        strip.Visible = false;
+        strip.ChildEnteredTree += child => Callable.From(() =>
+        {
+            if (child.GetParent() == strip)
+            {
+                strip.RemoveChild(child);
+                flow.AddChild(child);
+            }
+        }).CallDeferred();
+        return flow;
     }
 
     private static bool HasOption(Control control) =>

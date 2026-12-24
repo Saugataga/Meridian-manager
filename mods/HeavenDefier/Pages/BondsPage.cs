@@ -218,7 +218,7 @@ internal sealed class BondsPage : IPage
 
     private sealed class KnownRow
     {
-        public required HBoxContainer Root;
+        public required BoxContainer Root;
         public required Label Name, Bond, Detail;
         public required Button BreakAll;
         public Character? C;
@@ -315,7 +315,19 @@ internal sealed class BondsPage : IPage
         var name = new Label();
         var bond = new Label { ThemeTypeVariation = Styles.Value };
         bond.AddThemeFontSizeOverride("font_size", 15);
-        var top = HBox(10, name, bond);
+        Container top;
+        if (MeridianInfo.IsMobile)
+        {
+            // The bond words ("Dao companion, sworn sibling") go under the name when both do not fit.
+            top = new HFlowContainer();
+            top.AddThemeConstantOverride("h_separation", 10);
+            top.AddChild(name);
+            top.AddChild(bond);
+        }
+        else
+        {
+            top = HBox(10, name, bond);
+        }
         var detail = new Label
         {
             ThemeTypeVariation = Styles.Dim,
@@ -332,10 +344,27 @@ internal sealed class BondsPage : IPage
         Button devoted = SmallButton("Devoted");
         Button hostile = SmallButton("Hostile");
         Button breakAll = SmallButton("Break bonds");
-        HBoxContainer buttons = HBox(6, select, devoted, hostile, breakAll);
-        buttons.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-
-        HBoxContainer root = HBox(16, text, buttons);
+        BoxContainer root;
+        if (MeridianInfo.IsMobile)
+        {
+            // A phone's page is narrow: four buttons beside the name would hold the whole page wider
+            // than the screen. The buttons go under the text and wrap.
+            var buttons = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            buttons.AddThemeConstantOverride("h_separation", 6);
+            buttons.AddThemeConstantOverride("v_separation", 4);
+            foreach (Button b in new[] { select, devoted, hostile, breakAll })
+                buttons.AddChild(b);
+            root = new VBoxContainer();
+            root.AddThemeConstantOverride("separation", 4);
+            root.AddChild(text);
+            root.AddChild(buttons);
+        }
+        else
+        {
+            HBoxContainer buttons = HBox(6, select, devoted, hostile, breakAll);
+            buttons.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            root = HBox(16, text, buttons);
+        }
         root.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         knownList!.AddChild(root);
 

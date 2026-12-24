@@ -113,6 +113,17 @@ public static class Ui
                         Log.Info("Testing the phone layout on a desktop: windows drawn inside the game");
                         gameWindow.GuiEmbedSubwindows = true;
                     }
+                    // A phone also draws the game larger (its UI scale is 1.3 to 2 by default), so its
+                    // canvas is much narrower than a desktop's. MERIDIAN_FORCE_MOBILE_SCALE=2 does the
+                    // same on a desktop for this run only; the game's own setting is left alone.
+                    if (!OperatingSystem.IsAndroid()
+                        && double.TryParse(System.Environment.GetEnvironmentVariable("MERIDIAN_FORCE_MOBILE_SCALE"),
+                            System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double scale)
+                        && scale is >= 0.5 and <= 4)
+                    {
+                        Log.Info($"Testing the phone layout on a desktop: UI scale {scale}");
+                        gameWindow.ContentScaleFactor = (float)scale;
+                    }
                     MobileUi.Start(Game.Root!.GetTree().Root, Toggle);
                 }
                 catch (Exception e)

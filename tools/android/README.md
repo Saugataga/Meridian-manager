@@ -57,6 +57,19 @@ In the patched game, `Meridian.Loader.BundledMods` copies the bundled mods into 
 folder at start, and removes mods that an earlier patch bundled but this one does not (listed in
 `mods/.bundled`).
 
+### Testing the phone layout on a PC
+
+Two environment variables, both off unless set, make the desktop game use the phone layout:
+`MERIDIAN_FORCE_MOBILE=1` (the Meridian button, the window drawn inside the game, the phone page
+layout) and `MERIDIAN_FORCE_MOBILE_SCALE=2` (the game drawn at a phone's UI scale for that run, so
+the canvas is as narrow as a phone's; the game's own UI scale setting is not changed). A portrait
+window shows a phone held upright:
+
+```powershell
+$env:MERIDIAN_FORCE_MOBILE = '1'; $env:MERIDIAN_FORCE_MOBILE_SCALE = '2'
+& <game>\AscensionSandbox.exe --resolution 540x1000
+```
+
 ### Toolchain (user-local, no admin)
 
 Everything lives under `E:\aiconverse\meridian-android\tools`:

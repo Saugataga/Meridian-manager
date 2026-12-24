@@ -132,7 +132,8 @@ public static class MeridianInfo
 
     private static bool DetectMobile()
     {
-        // For testing the phone layout on a desktop: MERIDIAN_FORCE_MOBILE=1.
+        // For testing the phone layout on a desktop: MERIDIAN_FORCE_MOBILE=1, and MERIDIAN_FORCE_MOBILE_SCALE=2
+        // for a phone's UI scale (a portrait window, e.g. --resolution 540x1200, for a phone held upright).
         if (Environment.GetEnvironmentVariable("MERIDIAN_FORCE_MOBILE") == "1")
             return true;
         // Answered from .NET: this is asked at start, and on Android Godot's OS does not exist yet then.
