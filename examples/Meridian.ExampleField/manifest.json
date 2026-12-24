@@ -5,7 +5,7 @@
   "author": "Meridian",
   "description": "A test of install-time patchers and per-save mod data: adds a field to every character and keeps it in the save's mod data.",
   "assembly": "Meridian.ExampleField.dll",
-  "meridian": "0.3.4",
+  "meridian": "0.3.5",
   "patcher": {
     "assembly": "patcher/Meridian.ExampleField.Patcher.dll",
     "targets": [ "Cultivation.Sim.dll" ]
