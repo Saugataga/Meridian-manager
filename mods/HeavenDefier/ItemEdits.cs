@@ -120,6 +120,58 @@ internal static class ItemEdits
         return kinds;
     }
 
+    /// <summary>Every material in the catalog, the amount of each. Returns how many kinds were added.</summary>
+    public static int AddAllMaterials(World w, Character c)
+    {
+        int kinds = 0;
+        foreach (MaterialDef m in Catalog.ToList())
+        {
+            Give(w, c, n => m.CreateItem(n, Quality), Amount);
+            kinds++;
+        }
+        return kinds;
+    }
+
+    /// <summary>
+    /// One of every recipe of the world whose output passes <paramref name="kinds"/>: the amount of
+    /// what stacks, a single piece of gear, disks and puppets (a hundred of each recipe would bury
+    /// the bag). Returns how many recipes were made.
+    /// </summary>
+    public static int AddAllMade(World w, Character c, Func<ItemKind, bool> kinds)
+    {
+        int made = 0;
+        foreach (Design d in w.Designs.Values.Where(d => Makeable(d) && kinds(d.Output)).ToList())
+        {
+            try
+            {
+                Item one = CraftingRules.MakeItem(d, Quality, d.CreatorId);
+                Give(w, c, n => CraftingRules.MakeItem(d, Quality, d.CreatorId, n), one.Stackable ? Amount : 1);
+                made++;
+            }
+            catch (Exception e)
+            {
+                HeavenDefierMod.Instance.Log.Warn($"could not make {d.Name}: {e.Message}");
+            }
+        }
+        return made;
+    }
+
+    /// <summary>
+    /// A manual of every art that can be handed on, of one grade (or all when null), skipping those
+    /// whose manual is already in the bag. Returns how many were added.
+    /// </summary>
+    public static int AddAllManuals(World w, Character c, int? grade)
+    {
+        var held = c.Inventory.Where(i => i.Kind == ItemKind.Manual && i.TechniqueId != null).Select(i => i.TechniqueId!.Value).ToHashSet();
+        int added = 0;
+        foreach (Technique t in w.Techniques.Values.Where(t => TechniqueForge.Passable(t) && (grade == null || t.Grade == grade) && !held.Contains(t.Id)).ToList())
+        {
+            Inventory.Add(w, c.Inventory, ItemUse.MakeManual(t));
+            added++;
+        }
+        return added;
+    }
+
     private static string Said(Character c, (Item Item, int Added) r)
     {
         string bag = ReferenceEquals(c, Meridian.Game.Player) ? "your bag" : $"{c.FullName}'s bag";

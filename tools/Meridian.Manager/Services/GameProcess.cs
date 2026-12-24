@@ -89,4 +89,12 @@ public static class GameProcess
             throw new FileNotFoundException($"Not found: {path}");
         Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
     }
+
+    /// <summary>Opens a web page in the default browser. Only http(s) addresses, so a catalog entry can't start a program.</summary>
+    public static void OpenUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || uri.Scheme is not ("http" or "https"))
+            throw new InvalidOperationException($"{url} isn't a web address.");
+        Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+    }
 }

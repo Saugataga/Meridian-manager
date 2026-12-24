@@ -159,9 +159,16 @@ internal static class CombatFeature
 
     // --- Damage ----------------------------------------------------------------------------------
 
+    /// <summary>The game holds every blow CombatSystem.Damage measures to this much.</summary>
+    private const double DamageCap = 400;
+
+    /// <summary>
+    /// A blow already past the game's cap was set by another mod that changes the same measure
+    /// (Ascension Menu's One Hit Kill makes it 100,000,000): it is left as that mod set it.
+    /// </summary>
     private static void DealtPostfix(Combatant att, Combatant def, ref double __result)
     {
-        if (S.CombatDamageDealt != 1 && IsPlayer(att) && att.Side != def.Side)
+        if (S.CombatDamageDealt != 1 && __result <= DamageCap && IsPlayer(att) && att.Side != def.Side)
             __result *= S.CombatDamageDealt;
     }
 
@@ -253,7 +260,11 @@ internal static class CombatFeature
         if (!S.CombatSureEscape || action.Type != CombatActionType.Flee || !IsPlayer(actor) || actor.Resonating || __instance.Over)
             return true;
         actor.Fled = true;
-        __instance.Acts.Add(new ActMark(__instance.Lines.Count, actor.C.Id, action)); // the battle screen's arena plays it (0.14)
+        // The battle screen's arena plays it (0.14); with "one blow at a time" it also shows how the field stood before it (0.14.11).
+        __instance.Acts.Add(new ActMark(__instance.Lines.Count, actor.C.Id, action)
+        {
+            Before = __instance.KeepStands ? ActByAct.StandNow(__instance) : null,
+        });
         __instance.Lines.Add(new CombatLine(actor.C.FullName + " flees the battle!", CombatLineKind.Info));
         return false;
     }
@@ -298,7 +309,13 @@ internal static class CombatFeature
             WeaponIntent.Gain(c.C, WeaponIntent.KindOf(art.Form), BattleEpiphany.IntentBlows);
         string seen = dao is { } shown ? $", the Dao of {shown}" : "";
         s.Lines.Add(new CombatLine($"In the press of battle, something in {c.C.FullName} breaks open: for a breath they see the whole of it{seen}. Their blows strike half again as hard.", CombatLineKind.Heavy));
-        StageNecks.Push(world, c.C, "a battle epiphany"); // since 0.14: an epiphany pushes a minor bottleneck on
+        // Since 0.14.11 the epiphany may first break the player through in the fight (Flashes.BreakInFight,
+        // once a year): a bottleneck's door left ajar, or a stage pushed on. Since 0.14, when it does not,
+        // it pushes a minor bottleneck on.
+        if (Flashes.BreakInFight(world, c.C, c) is { } broke)
+            s.Lines.Add(new CombatLine(broke, CombatLineKind.Heavy));
+        else
+            StageNecks.Push(world, c.C, "a battle epiphany");
         return false;
     }
 

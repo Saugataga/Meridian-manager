@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "mods": [
+    {
+      "id": "meridian.example",
+      "name": "Example Mod",
+      "author": "Meridian",
+      "description": "A test of mod support: adds an Example page, a Ctrl+Shift+H hotkey, and a chronicle line each time you save.",
+      "repo": "Saugataga/Meridian-manager",
+      "asset": "meridian.example-*.zip",
+      "tags": ["example", "tools"],
+      "meridian": "0.1.0",
+      "homepage": "https://github.com/Saugataga/Meridian-manager/tree/main/examples/Meridian.Example"
+    },
+    {
+      "id": "cobadevet.ascensionmenu",
+      "name": "Ascension Menu Companion",
+      "author": "cobadevet",
+      "description": "Edit a live character, pill tolerance and toxicity, roots, reputation and Dao. Optional shortcut to the separately installed full editor.",
+      "repo": "cobadevet/AscensionMenu",
+      "asset": "AscensionMenu-Meridian-*.zip",
+      "prerelease": true,
+      "tags": ["editor", "character"],
+      "meridian": "0.3.3",
+      "games": ["0.14.11"],
+      "homepage": "https://github.com/cobadevet/AscensionMenu/tree/main/Meridian"
+    }
+  ]
+}

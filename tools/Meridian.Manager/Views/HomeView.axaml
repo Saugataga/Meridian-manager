@@ -45,6 +45,20 @@
                 IsVisible="{Binding Updates.ShowWhatsNew}" VerticalAlignment="Center" />
       </StackPanel>
 
+      <!-- A newer game on itch.io: the same kind of line, with the save backup named in it. -->
+      <StackPanel Orientation="Horizontal" Spacing="18" IsVisible="{Binding GameUpdates.ShowLine}">
+        <TextBlock Text="{Binding GameUpdates.LineText}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="720"
+                   views:Tones.Tone="{Binding GameUpdates.LineTone}" />
+        <Button Classes="link small" Content="{Binding GameUpdates.UpdateText}" Command="{Binding GameUpdates.Update}"
+                IsVisible="{Binding GameUpdates.ShowUpdateButton}" VerticalAlignment="Center" />
+        <Button Classes="link small" Content="Cancel" Command="{Binding GameUpdates.CancelDownload}"
+                IsVisible="{Binding GameUpdates.ShowCancel}" VerticalAlignment="Center" />
+        <Button Classes="link small" Content="Changelog" Command="{Binding GameUpdates.Changelog}"
+                IsVisible="{Binding GameUpdates.ShowChangelog}" VerticalAlignment="Center" />
+        <Button Classes="link small" Content="Open backup" Command="{Binding GameUpdates.OpenBackup}"
+                IsVisible="{Binding GameUpdates.ShowOpenBackup}" VerticalAlignment="Center" />
+      </StackPanel>
+
       <StackPanel IsVisible="{Binding ShowSearched}" Spacing="8">
         <TextBlock Text="Searched" Classes="section" FontSize="14" />
         <ItemsControl ItemsSource="{Binding SearchedRows}">

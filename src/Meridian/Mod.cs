@@ -12,6 +12,8 @@ namespace Meridian;
 ///                               Godot's scene tree does not exist yet: no nodes, no windows.
 ///   <see cref="OnGameReady"/> - once the game's main screen is ready (main thread). Safe for
 ///                               anything Godot.
+///   <see cref="OnLoaded"/>    - a world became the current journey; its <see cref="ModData"/> is ready.
+///   <see cref="OnSaving"/>    - the game is about to save a world; put state into <see cref="ModData"/>.
 ///
 /// An exception in either one disables only this mod (its patches are removed) and is logged.
 ///
@@ -57,7 +59,22 @@ public abstract class Mod
             JsonFile.Save(ConfigPath, config);
     }
 
+    /// <summary>This mod's per-save data (see <see cref="ModData"/>): <c>Data.Of(character).Get("key", 0)</c>.</summary>
+    public ModDataScope Data => ModData.For(Manifest.Id);
+
     public virtual void OnLoad() { }
 
     public virtual void OnGameReady() { }
+
+    /// <summary>
+    /// A world became the current journey (loaded, newly made, or back from a slot); its mod data
+    /// is ready to read. Main thread. An exception is logged; the mod stays loaded.
+    /// </summary>
+    public virtual void OnLoaded(Cultivation.Sim.Worlds.World world) { }
+
+    /// <summary>
+    /// The game is about to save <paramref name="world"/> (by hand, autosave, or to a slot). Write
+    /// into ModData anything you keep elsewhere. Main thread. An exception is logged; the save goes on.
+    /// </summary>
+    public virtual void OnSaving(Cultivation.Sim.Worlds.World world) { }
 }

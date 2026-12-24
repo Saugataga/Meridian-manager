@@ -13,12 +13,13 @@
   <Window.DataTemplates>
     <DataTemplate DataType="vm:HomeViewModel"><views:HomeView /></DataTemplate>
     <DataTemplate DataType="vm:ModsViewModel"><views:ModsView /></DataTemplate>
+    <DataTemplate DataType="vm:BrowseViewModel"><views:BrowseView /></DataTemplate>
     <DataTemplate DataType="vm:LogsViewModel"><views:LogsView /></DataTemplate>
     <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsView /></DataTemplate>
   </Window.DataTemplates>
 
   <Grid RowDefinitions="56,*">
-    <!-- Top bar: mark, name, the four places, and whether the game is running. -->
+    <!-- Top bar: mark, name, the places, and whether the game is running. -->
     <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
       <Grid ColumnDefinitions="Auto,*,Auto" Margin="30,0,32,0">
         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
@@ -40,6 +41,12 @@
                 <TextBlock Text="{Binding ModCountText}" Classes="faint" FontWeight="Medium" />
               </StackPanel>
               <Border Height="2" VerticalAlignment="Bottom" Background="{DynamicResource PrimaryBrush}" IsVisible="{Binding IsMods}" />
+            </Grid>
+          </Button>
+          <Button Classes="nav" Classes.active="{Binding IsBrowse}" Command="{Binding ShowBrowse}">
+            <Grid>
+              <TextBlock Text="Browse" VerticalAlignment="Center" />
+              <Border Height="2" VerticalAlignment="Bottom" Background="{DynamicResource PrimaryBrush}" IsVisible="{Binding IsBrowse}" />
             </Grid>
           </Button>
           <Button Classes="nav" Classes.active="{Binding IsLogs}" Command="{Binding ShowLogs}">

@@ -123,7 +123,7 @@ internal static class UpperRealmFeature
             return "A visitor from another world: these heavens are not theirs to climb.";
         if (c.InInnerWorld || c.InnerWorldOf.HasValue)
             return "Step out of the inner world first.";
-        if ((world.IsPlayer(c) && world.Expedition != null) || SecretRealms.Inside(world, c))
+        if (SecretRealms.Inside(world, c))
             return "Not from inside a secret realm.";
         // A world capped below True Immortal holds everyone to its cap yearly and on load (0.14.8).
         return WorldLimits.UpperClosed(world);
@@ -216,7 +216,7 @@ internal static class UpperRealmFeature
             return (false, $"{c.FullName} is dead.");
         if (c.AvatarControl != null)
             return (false, "Return to your main body first.");
-        if ((world.IsPlayer(c) && world.Expedition != null) || SecretRealms.Inside(world, c))
+        if (SecretRealms.Inside(world, c))
             return (false, "Not from inside a secret realm.");
         if (!UpperRealm.GoToSeat(world, c, seatId))
             return (false, "The clouds lie between: that seat is in another world.");

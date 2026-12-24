@@ -8,7 +8,7 @@ namespace Meridian.Manager.Services;
 public sealed record ReleaseAsset(string Name, string Url, long Size);
 
 /// <summary>A GitHub release, as much of it as the Manager uses.</summary>
-public sealed record ReleaseInfo(string Tag, string Version, string Name, string Body, IReadOnlyList<ReleaseAsset> Assets)
+public sealed record ReleaseInfo(string Tag, string Version, string Name, string Body, IReadOnlyList<ReleaseAsset> Assets, bool Prerelease = false)
 {
     /// <summary>"Meridian-0.2.0.zip" for Meridian itself; for a mod, the first .zip.</summary>
     public ReleaseAsset? Zip(string? preferredName = null) =>
@@ -19,13 +19,17 @@ public sealed record ReleaseInfo(string Tag, string Version, string Name, string
 /// <summary>What a check found: the latest release, or why there is none (in words).</summary>
 public sealed record CheckResult(ReleaseInfo? Release, string? Problem);
 
+/// <summary>A repository's recent releases (newest first, as GitHub lists them), or why there are none.</summary>
+public sealed record ReleaseListResult(IReadOnlyList<ReleaseInfo> Releases, string? Problem);
+
 /// <summary>
 /// Reads the latest GitHub release of a repository, unauthenticated, and downloads its assets.
 /// Nothing about the player is sent: only a User-Agent naming the Manager and its version.
 ///
 /// For testing without publishing, <see cref="Feed"/> (--update-feed or MERIDIAN_UPDATE_FEED) replaces GitHub:
 ///   a .json file shaped like GitHub's release response: used for Meridian's own repository;
-///   a folder: &lt;folder&gt;/&lt;owner&gt;/&lt;repo&gt;.json for any repository (Meridian and mods);
+///   a folder: &lt;folder&gt;/&lt;owner&gt;/&lt;repo&gt;.json for any repository (Meridian, mods and catalog entries);
+///     the file may hold one release object or an array of them (what /releases returns);
 ///   an http(s) URL: used for Meridian's own repository.
 /// An asset's browser_download_url may then be a local path, relative to the JSON file.
 /// </summary>
@@ -43,6 +47,8 @@ public static class UpdateService
             return v == null ? "0.0.0" : $"{v.Major}.{v.Minor}.{Math.Max(v.Build, 0)}";
         }
     }
+
+    internal static HttpClient Client => Http.Value;
 
     private static readonly Lazy<HttpClient> Http = new(() =>
     {
@@ -64,39 +70,81 @@ public static class UpdateService
     /// <summary>Never throws: offline, rate limits and odd answers come back as a <see cref="CheckResult.Problem"/>.</summary>
     public static async Task<CheckResult> LatestAsync(string repo, CancellationToken cancel = default)
     {
+        (ReleaseInfo? release, string? problem) = await GuardAsync(async () =>
+        {
+            (string json, string? baseDir) = await ReadFeedAsync(repo, list: false, cancel);
+            using JsonDocument doc = JsonDocument.Parse(json);
+            JsonElement root = doc.RootElement;
+            // A test feed may hold the whole list; the first entry is the latest.
+            if (root.ValueKind == JsonValueKind.Array)
+                root = root.EnumerateArray().FirstOrDefault();
+            if (root.ValueKind != JsonValueKind.Object)
+                throw new FeedException("no release yet");
+            return ParseRelease(root, baseDir, requireVersion: true);
+        }, cancel);
+        return new CheckResult(release, problem);
+    }
+
+    /// <summary>
+    /// The repository's recent releases, pre-releases included, newest first. Tags need not be versions here:
+    /// catalog entries take the version from the asset's name, so a tag like "meridian-v1.0.7-preview" is fine.
+    /// Never throws, like <see cref="LatestAsync"/>.
+    /// </summary>
+    public static async Task<ReleaseListResult> ReleasesAsync(string repo, CancellationToken cancel = default)
+    {
+        (List<ReleaseInfo>? list, string? problem) = await GuardAsync(async () =>
+        {
+            (string json, string? baseDir) = await ReadFeedAsync(repo, list: true, cancel);
+            using JsonDocument doc = JsonDocument.Parse(json);
+            JsonElement root = doc.RootElement;
+            var releases = new List<ReleaseInfo>();
+            IEnumerable<JsonElement> items = root.ValueKind == JsonValueKind.Array ? root.EnumerateArray() : [root];
+            foreach (JsonElement item in items)
+            {
+                if (item.ValueKind != JsonValueKind.Object || (item.TryGetProperty("draft", out JsonElement d) && d.ValueKind == JsonValueKind.True))
+                    continue;
+                releases.Add(ParseRelease(item, baseDir, requireVersion: false));
+            }
+            return releases;
+        }, cancel);
+        return new ReleaseListResult((IReadOnlyList<ReleaseInfo>?)list ?? [], problem);
+    }
+
+    /// <summary>Runs a GitHub read and turns every expected failure into a sentence.</summary>
+    private static async Task<(T? Value, string? Problem)> GuardAsync<T>(Func<Task<T>> read, CancellationToken cancel) where T : class
+    {
         try
         {
-            (string json, string? baseDir) = await ReadFeedAsync(repo, cancel);
-            return new CheckResult(Parse(json, baseDir), null);
+            return (await read(), null);
         }
         catch (FeedException e)
         {
-            return new CheckResult(null, e.Message);
+            return (null, e.Message);
         }
         catch (HttpRequestException)
         {
-            return new CheckResult(null, "couldn't reach GitHub");
+            return (null, "couldn't reach GitHub");
         }
         catch (TaskCanceledException) when (!cancel.IsCancellationRequested)
         {
-            return new CheckResult(null, "GitHub didn't answer in time");
+            return (null, "GitHub didn't answer in time");
         }
         catch (Exception e) when (e is JsonException or InvalidDataException or KeyNotFoundException or InvalidOperationException)
         {
-            return new CheckResult(null, "GitHub's answer couldn't be read");
+            return (null, "GitHub's answer couldn't be read");
         }
         catch (IOException e)
         {
-            return new CheckResult(null, $"the update feed can't be read ({e.Message})");
+            return (null, $"the update feed can't be read ({e.Message})");
         }
     }
 
     private sealed class FeedException(string message) : Exception(message);
 
-    private static async Task<(string Json, string? BaseDir)> ReadFeedAsync(string repo, CancellationToken cancel)
+    private static async Task<(string Json, string? BaseDir)> ReadFeedAsync(string repo, bool list, CancellationToken cancel)
     {
         string? local = null;
-        string url = $"https://api.github.com/repos/{repo}/releases/latest";
+        string url = list ? $"https://api.github.com/repos/{repo}/releases?per_page=30" : $"https://api.github.com/repos/{repo}/releases/latest";
         if (Feed != null)
         {
             if (Directory.Exists(Feed))
@@ -130,14 +178,12 @@ public static class UpdateService
         return (await response.Content.ReadAsStringAsync(cancel), null);
     }
 
-    private static ReleaseInfo Parse(string json, string? baseDir)
+    private static ReleaseInfo ParseRelease(JsonElement root, string? baseDir, bool requireVersion)
     {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        JsonElement root = doc.RootElement;
         string Str(JsonElement e, string key) => e.TryGetProperty(key, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
 
         string tag = Str(root, "tag_name");
-        if (Installer.ParseVersion(tag) == null)
+        if (requireVersion && Installer.ParseVersion(tag) == null)
             throw new FeedException("the latest release has no version tag");
 
         var assets = new List<ReleaseAsset>();
@@ -157,7 +203,8 @@ public static class UpdateService
         }
 
         string version = tag.TrimStart('v', 'V');
-        return new ReleaseInfo(tag, version, Str(root, "name"), Str(root, "body").Replace("\r\n", "\n").Trim(), assets);
+        bool prerelease = root.TryGetProperty("prerelease", out JsonElement p) && p.ValueKind == JsonValueKind.True;
+        return new ReleaseInfo(tag, version, Str(root, "name"), Str(root, "body").Replace("\r\n", "\n").Trim(), assets, prerelease);
     }
 
     /// <summary>Downloads an asset (http(s), file:// or a local path) to <paramref name="target"/>, reporting 0..1.</summary>

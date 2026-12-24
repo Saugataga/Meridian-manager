@@ -11,6 +11,8 @@
         <TextBlock Classes="h1" Text="Mods" />
         <TextBlock Text="{Binding Summary}" Classes="body muted" IsVisible="{Binding ShowSummary}" />
         <TextBlock Text="{Binding LockedText}" Classes="body attention" IsVisible="{Binding IsLocked}" />
+        <TextBlock Text="{Binding ConflictText}" Classes="body attention" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
+                   IsVisible="{Binding HasConflicts}" />
       </StackPanel>
       <StackPanel Grid.Column="1" Spacing="10" VerticalAlignment="Top" Margin="0,8,0,0" IsVisible="{Binding HasGame}">
         <StackPanel Orientation="Horizontal" Spacing="24" HorizontalAlignment="Right">
@@ -65,6 +67,7 @@
                 <StackPanel IsVisible="{Binding IsExpanded}" Margin="60,0,24,18" Spacing="10">
                   <TextBlock Text="{Binding Description}" Classes="body" FontSize="14" />
                   <TextBlock Text="{Binding SessionReason}" Classes="small error" TextWrapping="Wrap" IsVisible="{Binding HasSessionReason}" />
+                  <TextBlock Text="{Binding Warning}" Classes="small attention" TextWrapping="Wrap" IsVisible="{Binding HasWarning}" />
                   <StackPanel Orientation="Horizontal" Spacing="20">
                     <TextBlock Text="{Binding FolderText}" Classes="code muted" FontSize="12" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding Facts}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" views:Tones.Tone="{Binding FactsTone}" />

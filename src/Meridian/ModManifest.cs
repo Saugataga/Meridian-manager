@@ -15,13 +15,20 @@ namespace Meridian;
 ///   "assembly": "MyMod.dll",
 ///   "meridian": "0.1.0",
 ///   "dependencies": [ { "id": "other.mod", "version": "1.2.0" } ],
-///   "updates": "github:me/mymod"
+///   "updates": "github:me/mymod",
+///   "conflicts": [ "someone.othermod" ],
+///   "patcher": { "assembly": "patcher/MyMod.Patcher.dll", "targets": [ "Cultivation.Sim.dll" ] },
+///   "priority": 0
 /// }
 /// </code>
 /// "assembly" is optional (content-only mods have none). "meridian" is the minimum Meridian version.
 /// A dependency's "version" is the minimum version; "optional": true only orders, it does not require.
 /// "updates" is optional and read only by Meridian Manager: it offers the latest GitHub release of that
 /// repository (its first .zip asset) when its tag is newer than "version". The loader ignores it.
+/// "conflicts" lists mods this one can't run with; the Manager warns when both are on.
+/// "patcher" is an install-time patcher run by Meridian Manager on the game's files (see
+/// docs/patchers.md); the loader skips the mod when that patch is not in the game. "priority"
+/// orders patchers (lower first) after dependencies.
 /// </summary>
 public sealed class ModManifest
 {
@@ -39,6 +46,15 @@ public sealed class ModManifest
 
     /// <summary>"github:owner/repo": where Meridian Manager looks for updates. Not used at runtime.</summary>
     public string? Updates { get; set; }
+
+    /// <summary>Ids of mods this one can't run with. Both still load; the Manager and the log warn.</summary>
+    public List<string> Conflicts { get; set; } = new();
+
+    /// <summary>An install-time patcher, run by Meridian Manager (or Meridian.Patcher) on the game's files.</summary>
+    public ModPatcherEntry? Patcher { get; set; }
+
+    /// <summary>Orders install-time patchers after dependencies: lower runs first. Default 0.</summary>
+    public int Priority { get; set; }
 
     internal static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -59,6 +75,18 @@ public sealed class ModManifest
     }
 
     public override string ToString() => $"{Name} {Version} ({Id})";
+}
+
+public sealed class ModPatcherEntry
+{
+    /// <summary>The patcher DLL, relative to the mod's folder.</summary>
+    public string Assembly { get; set; } = "";
+
+    /// <summary>Game assemblies it patches, e.g. "Cultivation.Sim.dll".</summary>
+    public List<string> Targets { get; set; } = new();
+
+    /// <summary>Full name of the type holding Patch, when the DLL has more than one.</summary>
+    public string? Type { get; set; }
 }
 
 public sealed class ModDependency

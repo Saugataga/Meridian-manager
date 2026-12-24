@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    An install-time patcher. It runs inside Meridian Manager (or Meridian.Patcher), not in the game,
+    so it targets net8.0 like they do. Mono.Cecil comes from the Manager: reference it, don't ship it.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Meridian.ExampleField.Patcher</AssemblyName>
+    <RootNamespace>Meridian.ExampleField.Patcher</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

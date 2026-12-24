@@ -2,7 +2,7 @@
 
 A mod loader for **Ascension Sandbox**, with **Heaven Defier**, a trainer built on it, and **Meridian Manager**, a desktop app that installs and updates everything.
 
-Current version **0.3.3**. Made for Ascension Sandbox **0.14.9** (also works on 0.14.8). For an older game, use Meridian 0.3.1 (0.13.71 to 0.13.93). Windows, and Android through Meridian Loader.
+Current version **0.3.4**. Made for Ascension Sandbox **0.14.11**. For 0.14.8 or 0.14.9, use Meridian 0.3.3; for 0.13.71 to 0.13.93, Meridian 0.3.1. Windows, and Android through Meridian Loader.
 
 - [Install](#install)
 - [Heaven Defier: every page](#heaven-defier-every-page)
@@ -142,9 +142,12 @@ Your inner world.
 
 - Finds the game; installs, repairs and uninstalls Meridian
 - Says plainly when the game is too old for the Meridian it carries, and refuses to install it
-- Manages mods: turn them on or off, install from a `.zip`, update mods that publish releases
+- Manages mods: turn them on or off, install from a `.zip`, update mods that publish releases, warn about mods that conflict
+- Runs mods' install-time patchers on the original game files, and takes them out again when a mod is turned off
+- Browse: a catalog of community mods, searchable by name or tag, installed or updated in one click
 - Shows the logs; launches the game, normally or in safe mode (no mods)
 - Updates itself and the game's Meridian from this repository's releases
+- Updates the game itself for itch.io copies: backs up your saves first, installs the new version in place and adds Meridian back
 - Light and dark themes
 
 ## Making a mod
@@ -152,6 +155,14 @@ Your inner world.
 See [`examples/Meridian.Example`](examples/Meridian.Example): a complete small mod with a Harmony patch, its own page in the Meridian window, a hotkey and saved settings. A mod is a folder in `Meridian/mods` with a `manifest.json` and a .NET 9 DLL containing one class that derives from `Meridian.Mod`.
 
 To let players update your mod from the Manager, add `"updates": "github:you/your-repo"` to `manifest.json`. The Manager then checks that repository's latest release: when its tag (`v1.2.0`) is newer than the installed `"version"`, the mod's row offers **Update to 1.2.0**, which installs the release's first `.zip` asset (it must hold the same mod `id`).
+
+To list your mod on the **Browse** page, add an entry to the catalog (`catalog/catalog.json` here is the sample and describes the format; the published list is `Saugataga/Meridian-mods`). The entry names your repository and the release file to install, e.g. `"asset": "YourMod-*.zip"`; the `id` must match your manifest.
+
+For bigger mods:
+
+- **Per-save data** ([`docs/save-data.md`](docs/save-data.md)): `ModData.Of(character).Set("key", value)` keeps values tied to one journey and to its people, items, sects and places, in a file next to the game's save. No change to the game's save format.
+- **Install-time patchers** ([`docs/patchers.md`](docs/patchers.md)): a mod can ship a patcher that adds fields or types to the game's assemblies, run by the Manager on the original game files when Meridian is installed or repaired, and taken out again when the mod is turned off. [`examples/Meridian.ExampleField`](examples/Meridian.ExampleField) uses both.
+- `"conflicts": ["other.mod"]` in `manifest.json`: the Manager warns when both mods are on.
 
 ## Building
 
@@ -167,6 +178,14 @@ pwsh tools/update-check.ps1 -OldGame <old> -NewGame <new>   # after a game updat
 ```
 
 The Manager checks this repository's latest release on start (Settings > Updates) and can update itself and the game's Meridian in place.
+
+To test the Manager against a copy of the game without touching your own settings, start it with overrides (all optional; see `tools/Meridian.Manager/Program.cs`):
+
+```
+MeridianManager.exe --game <game copy> --settings <folder>\settings.json --catalog catalog\catalog.json --update-feed <folder> --page browse
+```
+
+`--settings` also moves the catalog cache (`catalog-cache.json` sits beside it). `--catalog` (or `MERIDIAN_CATALOG`) reads a local file or another URL instead of the published catalog. `--update-feed` (or `MERIDIAN_UPDATE_FEED`) reads `<folder>/<owner>/<repo>.json`, shaped like GitHub's release response (one release or a list), instead of GitHub. `--invoke catalog:<mod id>` installs a listing as if clicked.
 
 ## Notes
 

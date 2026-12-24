@@ -65,6 +65,7 @@ public sealed class SettingsViewModel : ObservableObject
     public RelayCommand OpenManagerSettings { get; }
 
     public UpdateViewModel Updates => main.Updates;
+    public GameUpdateViewModel GameUpdates => main.GameUpdates;
 
     public string GamePath => main.Game?.GameDir ?? main.Settings.GamePath ?? "Not set";
 

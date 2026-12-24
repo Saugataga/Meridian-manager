@@ -59,13 +59,25 @@
           <ToggleButton Classes="switch" IsChecked="{Binding Updates.CheckForUpdates}" VerticalAlignment="Top" Margin="0,1,0,0" HorizontalAlignment="Left" />
           <StackPanel Grid.Column="1" Spacing="3">
             <TextBlock Text="Check for updates when the Manager starts" FontSize="15" />
-            <TextBlock Text="Asks GitHub for the newest Meridian and for updates to mods that name a repository. Nothing about you is sent."
+            <TextBlock Text="Asks GitHub for the newest Meridian and for updates to mods that name a repository, and itch.io for the newest game. Nothing about you is sent."
                        Classes="small muted" TextWrapping="Wrap" />
           </StackPanel>
         </Grid>
         <StackPanel Orientation="Horizontal" Spacing="18" Margin="48,0,0,0">
           <TextBlock Text="{Binding Updates.LastCheckText}" Classes="small muted" VerticalAlignment="Center" />
           <Button Classes="link small" Content="Check now" Command="{Binding Updates.CheckNow}" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Spacing="3" Margin="48,10,0,0" IsVisible="{Binding GameUpdates.ShowSettingsRow}">
+          <TextBlock Text="Game" FontSize="15" />
+          <StackPanel Orientation="Horizontal" Spacing="18">
+            <TextBlock Text="{Binding GameUpdates.SettingsText}" Classes="small muted" VerticalAlignment="Center" />
+            <Button Classes="link small" Content="Check now" Command="{Binding GameUpdates.CheckNow}" VerticalAlignment="Center"
+                    IsVisible="{Binding !GameUpdates.IsSteam}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="18" IsVisible="{Binding !GameUpdates.IsSteam}">
+            <TextBlock Text="{Binding GameUpdates.BackupNote}" Classes="small muted" TextWrapping="Wrap" MaxWidth="560" VerticalAlignment="Center" />
+            <Button Classes="link small" Content="Open" Command="{Binding GameUpdates.OpenBackups}" VerticalAlignment="Center" />
+          </StackPanel>
         </StackPanel>
       </StackPanel>
 

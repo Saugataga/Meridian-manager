@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/examples/">
     <Project Path="examples/Meridian.Example/Meridian.Example.csproj" />
+    <Project Path="examples/Meridian.ExampleField/Meridian.ExampleField.csproj" />
+    <Project Path="examples/Meridian.ExampleField/Patcher/Meridian.ExampleField.Patcher.csproj" />
   </Folder>
   <Folder Name="/mods/">
     <Project Path="mods/HeavenDefier/HeavenDefier.csproj" />

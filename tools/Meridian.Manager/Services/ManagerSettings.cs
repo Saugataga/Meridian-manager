@@ -19,6 +19,11 @@ public sealed class ManagerSettings
     public DateTime? LastUpdateCheck { get; set; }
     public string? LastUpdateResult { get; set; }
 
+    /// <summary>When itch.io was last asked for the newest game, and the Windows build it listed (see GameUpdateViewModel).</summary>
+    public DateTime? LastGameCheck { get; set; }
+    public string? LatestGameVersion { get; set; }
+    public string? LastGameCheckResult { get; set; }
+
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
 
     /// <summary>Overridable with --settings &lt;file&gt; (used for testing against a copy of the game).</summary>

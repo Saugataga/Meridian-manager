@@ -198,8 +198,8 @@ internal static class FateFeature
             return "The dead meet no one.";
         if (w.PendingEvent != null)
             return "Answer the event already waiting first.";
-        if (w.Expedition != null)
-            return "Not during an expedition.";
+        if (SecretRealms.Inside(w, p))
+            return "Not inside a secret realm.";
         if (w.PlayerSecluded || InnerWorld.InPocket(w, p))
             return "Nothing finds you in seclusion.";
         GameScreen? screen = Screen();

@@ -22,6 +22,9 @@ public partial class MainWindow : Window, IUiHost
             MatchTitleBar();
             await Vm.RefreshAsync();
             Vm.Updates.CheckOnStart();
+            Vm.GameUpdates.CheckOnStart();
+            if (Vm.Page == Page.Browse)
+                Vm.Browse.EnsureLoaded();
             foreach (string action in App.Options.Invoke)
                 await InvokeAsync(action);
         };
@@ -90,10 +93,25 @@ public partial class MainWindow : Window, IUiHost
                 await Vm.Updates.CheckTask;
                 Vm.Updates.WhatsNew.Execute(null);
                 break;
+            case "gameupdate":
+                // Opens the same question as the button; answer it with confirm:<choice>.
+                await Vm.GameUpdates.CheckTask;
+                _ = Vm.GameUpdates.RunUpdateAsync();
+                break;
+            case "confirm":
+                if (Vm.Confirm?.Choices.FirstOrDefault(c => c.Text.Equals(arg, StringComparison.OrdinalIgnoreCase)) is { } answer)
+                    Vm.Confirm.Choose.Execute(answer);
+                break;
             case "modupdate":
                 await Vm.Updates.CheckTask;
                 if (Vm.ModsPage.Rows.FirstOrDefault(r => r.Info.Id == arg) is { } updatable)
                     updatable.UpdateMod.Execute(null);
+                break;
+            case "catalog":
+                Vm.Page = Page.Browse;
+                await Vm.Browse.LoadTask;
+                if (Vm.Browse.Rows.FirstOrDefault(r => r.Entry.Id == arg) is { } listing && listing.Act.CanExecute(null))
+                    await Vm.Browse.InstallAsync(listing);
                 break;
         }
         await Task.Delay(1500); // let the command finish its refresh
