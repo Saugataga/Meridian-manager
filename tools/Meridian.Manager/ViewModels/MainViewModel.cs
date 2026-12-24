@@ -4,7 +4,7 @@ using Meridian.Patcher;
 
 namespace Meridian.Manager.ViewModels;
 
-public enum Page { Play, Mods, Logs, Settings }
+public enum Page { Play, Mods, Browse, Logs, Settings }
 
 /// <summary>Colour roles for text; see Theme/Tokens.axaml.</summary>
 public enum Tone { Text, Muted, Faint, Primary, Healthy, Attention, Error }
@@ -37,7 +37,7 @@ public sealed class ConfirmRequest(string title, string message, IReadOnlyList<C
     public RelayCommand Cancel => new(() => done.TrySetResult(null));
 }
 
-/// <summary>Owns the app state (where the game is, what's installed, what the last session did) and the four pages.</summary>
+/// <summary>Owns the app state (where the game is, what's installed, what the last session did) and the pages.</summary>
 public sealed class MainViewModel : ObservableObject
 {
     private Page page = Page.Play;
@@ -59,12 +59,15 @@ public sealed class MainViewModel : ObservableObject
         AfterUpdate = App.Options.AfterUpdatePid != null;
         Home = new HomeViewModel(this);
         ModsPage = new ModsViewModel(this);
+        Browse = new BrowseViewModel(this);
         Logs = new LogsViewModel(this);
         SettingsPage = new SettingsViewModel(this);
         Updates = new UpdateViewModel(this);
+        GameUpdates = new GameUpdateViewModel(this);
 
         ShowPlay = new RelayCommand(() => Page = Page.Play);
         ShowMods = new RelayCommand(() => Page = Page.Mods);
+        ShowBrowse = new RelayCommand(() => Page = Page.Browse);
         ShowLogs = new RelayCommand(() => Page = Page.Logs);
         ShowSettings = new RelayCommand(() => Page = Page.Settings);
 
@@ -79,15 +82,18 @@ public sealed class MainViewModel : ObservableObject
 
     public HomeViewModel Home { get; }
     public ModsViewModel ModsPage { get; }
+    public BrowseViewModel Browse { get; }
     public LogsViewModel Logs { get; }
     public SettingsViewModel SettingsPage { get; }
     public UpdateViewModel Updates { get; }
+    public GameUpdateViewModel GameUpdates { get; }
 
     /// <summary>This start finishes an update (the Manager restarted itself).</summary>
     public bool AfterUpdate { get; }
 
     public RelayCommand ShowPlay { get; }
     public RelayCommand ShowMods { get; }
+    public RelayCommand ShowBrowse { get; }
     public RelayCommand ShowLogs { get; }
     public RelayCommand ShowSettings { get; }
 
@@ -101,10 +107,13 @@ public sealed class MainViewModel : ObservableObject
                 Raise(nameof(CurrentPage));
                 Raise(nameof(IsPlay));
                 Raise(nameof(IsMods));
+                Raise(nameof(IsBrowse));
                 Raise(nameof(IsLogs));
                 Raise(nameof(IsSettings));
                 if (value == Page.Logs)
                     Logs.Reload();
+                if (value == Page.Browse)
+                    Browse.EnsureLoaded();
             }
         }
     }
@@ -112,6 +121,7 @@ public sealed class MainViewModel : ObservableObject
     public object CurrentPage => page switch
     {
         Page.Mods => ModsPage,
+        Page.Browse => Browse,
         Page.Logs => Logs,
         Page.Settings => SettingsPage,
         _ => Home,
@@ -119,6 +129,7 @@ public sealed class MainViewModel : ObservableObject
 
     public bool IsPlay => page == Page.Play;
     public bool IsMods => page == Page.Mods;
+    public bool IsBrowse => page == Page.Browse;
     public bool IsLogs => page == Page.Logs;
     public bool IsSettings => page == Page.Settings;
 
@@ -319,7 +330,9 @@ public sealed class MainViewModel : ObservableObject
         RaiseAll();
         Home.Update();
         ModsPage.Update();
+        Browse?.Update(); // null while the constructor runs
         SettingsPage.Update();
         Updates?.Refresh(); // null while the constructor runs
+        GameUpdates?.Refresh();
     }
 }

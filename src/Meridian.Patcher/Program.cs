@@ -17,7 +17,9 @@ const string Usage = """
       Meridian.Patcher apk-info <game.apk>
 
     patch is safe to run again at any time: after a game update it backs up the new
-    game files and re-applies the hook.
+    game files and re-applies the hook. It also runs the patchers of enabled mods
+    (manifest.json "patcher"), always on the original game files.
+    restore puts back the original game files, byte for byte.
 
     make-apk builds the Meridian APK from the official game APK: patched game code, Meridian,
     Harmony (fixed for Android here if it is not yet) and the mods, renamed package, aligned and
@@ -83,14 +85,32 @@ try
         case "status":
             Console.WriteLine($"State: {DesktopPatcher.GetState(game)}");
             Console.WriteLine($"Meridian files: {(File.Exists(Path.Combine(game.MeridianDir, "Meridian.dll")) ? "installed" : "missing")}");
+            if (PatchRecord.Read(game) is { } record)
+            {
+                foreach (var (file, entry) in record.Files)
+                    Console.WriteLine($"File:  {file}: {string.Join(", ", entry.Changes)}");
+                foreach (AppliedPatcher mod in record.Mods)
+                    Console.WriteLine($"Mod patch applied: {mod.Id} {mod.Version}");
+                foreach (FailedPatcher mod in record.Failed)
+                    Console.WriteLine($"Mod patch NOT applied: {mod.Id} {mod.Version}: {mod.Error}");
+            }
+            if (DesktopPatcher.PendingModPatches(game) is { } pending)
+                Console.WriteLine($"Needs patching: {pending}");
             return 0;
 
         case "patch":
-            Console.WriteLine(DesktopPatcher.Patch(game) ? "Patched. Backup saved next to the game assembly." : "Already patched, nothing to do.");
-            return 0;
+        {
+            PatchResult result = DesktopPatcher.Patch(game);
+            Console.WriteLine(result.Changed ? "Patched. The original files are kept next to them (*.meridian-original)." : "Already patched, nothing to do.");
+            foreach (ModPatcher mod in result.Applied)
+                Console.WriteLine($"Mod patch applied: {mod.ModId} {mod.Version} ({string.Join(", ", mod.Targets)})");
+            foreach (FailedPatcher mod in result.Failed)
+                Console.Error.WriteLine($"Mod patch NOT applied: {mod.Id} {mod.Version}: {mod.Error}");
+            return result.Failed.Count > 0 ? 3 : 0;
+        }
 
         case "restore":
-            Console.WriteLine(DesktopPatcher.Restore(game) ? "Restored the original game assembly." : "Not patched, nothing to do.");
+            Console.WriteLine(DesktopPatcher.Restore(game) ? "Restored the original game files." : "Not patched, nothing to do.");
             return 0;
 
         default:

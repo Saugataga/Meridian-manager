@@ -33,7 +33,7 @@ public sealed class HomeViewModel : ObservableObject
     {
         this.main = main;
         Primary = new RelayCommand(RunPrimary, () => PrimaryEnabled);
-        Secondary = new RelayCommand(RunSecondary, () => !main.Busy);
+        Secondary = new RelayCommand(RunSecondary, () => !main.Busy && !main.GameUpdates.InProgress);
         Repair = new RelayCommand(RepairAsync, () => !main.Busy);
         Uninstall = new RelayCommand(UninstallAsync, () => !main.Busy);
         Browse = new RelayCommand(BrowseAsync);
@@ -49,6 +49,9 @@ public sealed class HomeViewModel : ObservableObject
 
     /// <summary>The one line about a newer Meridian, under the channel.</summary>
     public UpdateViewModel Updates => main.Updates;
+
+    /// <summary>The one line about a newer game (itch.io copies), under Meridian's.</summary>
+    public GameUpdateViewModel GameUpdates => main.GameUpdates;
 
     private GameStatus S => main.Status;
     private InstallState State => S.State;
@@ -78,6 +81,7 @@ public sealed class HomeViewModel : ObservableObject
             ? $"Install adds Meridian {S.PayloadMeridian}{BundledPhrase()}."
             : "This copy of the Manager carries nothing to install.",
         InstallState.NeedsRepair when S.InstalledMeridian == null => "The hook is there but Meridian's files are gone.",
+        InstallState.NeedsRepair when S.Problem != null => S.Problem,
         InstallState.NeedsRepair => "Meridian isn't hooked into this build of the game.",
         InstallState.OutOfDate => $"Meridian {S.InstalledMeridian} is installed; this Manager carries {S.PayloadMeridian}.",
         _ when main.Settings.AlwaysSafeMode => $"Meridian {S.InstalledMeridian} will start in safe mode, so no mods load.",
@@ -92,6 +96,7 @@ public sealed class HomeViewModel : ObservableObject
             : $"Looked in {SearchedPhrase()}.",
         InstallState.Error or InstallState.Incompatible => S.Problem ?? "",
         InstallState.NotInstalled => "One small hook goes into the game's startup and the original file is backed up. Uninstall puts it back.",
+        InstallState.NeedsRepair when S.Problem != null => "Repair changes the game's files to match your mods. Your saves, mods and settings stay as they are.",
         InstallState.NeedsRepair => "This usually means the game updated. Repair adds the hook back; your mods and settings stay as they are.",
         InstallState.OutOfDate => "Updating keeps your mods and settings.",
         _ => "",
@@ -113,7 +118,7 @@ public sealed class HomeViewModel : ObservableObject
         _ => "Play",
     };
 
-    public bool PrimaryEnabled => !main.Busy && State switch
+    public bool PrimaryEnabled => !main.Busy && !main.GameUpdates.InProgress && State switch
     {
         InstallState.Checking => false,
         InstallState.NotInstalled => Installer.HasPayload && !main.IsGameRunning,

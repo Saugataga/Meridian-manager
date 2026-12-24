@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(GameTargetFramework)</TargetFramework>
+    <AssemblyName>Meridian.ExampleField</AssemblyName>
+    <RootNamespace>Meridian.ExampleField</RootNamespace>
+    <ModId>meridian.examplefield</ModId>
+    <!-- A reference for mod authors; build with -p:DeployToGame=true to try it in the game. -->
+    <DeployToGame Condition="'$(DeployToGame)' == ''">false</DeployToGame>
+  </PropertyGroup>
+
+  <Import Project="..\..\Mod.targets" />
+
+  <ItemGroup>
+    <Compile Remove="Patcher\**" />
+    <!-- Built alongside, never referenced: the patcher runs in the Manager, the mod in the game. -->
+    <ProjectReference Include="Patcher\Meridian.ExampleField.Patcher.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+  </ItemGroup>
+
+  <!-- The patcher goes in the mod's patcher\ folder, as the manifest says. -->
+  <Target Name="CopyPatcher" AfterTargets="Build">
+    <PropertyGroup>
+      <PatcherOut>$(MSBuildProjectDirectory)\Patcher\bin\$(Configuration)\net8.0\Meridian.ExampleField.Patcher.dll</PatcherOut>
+    </PropertyGroup>
+    <Copy SourceFiles="$(PatcherOut)" DestinationFolder="$(OutDir)patcher" SkipUnchangedFiles="true" />
+    <Copy Condition="'$(MeridianInstallDir)' != '' And '$(DeployToGame)' != 'false'" SourceFiles="$(PatcherOut)"
+          DestinationFolder="$(MeridianInstallDir)\mods\$(ModId)\patcher" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

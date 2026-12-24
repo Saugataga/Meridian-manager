@@ -16,7 +16,14 @@ public sealed record ModInfo(
     string? MinMeridian,
     string Directory,
     string? Problem = null,
-    string? Updates = null);
+    string? Updates = null)
+{
+    /// <summary>The mod changes the game's files when it is installed ("patcher" in its manifest).</summary>
+    public bool HasPatcher { get; init; }
+
+    /// <summary>Ids of mods this one can't run with ("conflicts" in its manifest).</summary>
+    public IReadOnlyList<string> Conflicts { get; init; } = [];
+}
 
 /// <summary>Lists mods, turns them on and off (config/meridian.json DisabledMods), installs zips, removes folders.</summary>
 public static class ModStore
@@ -70,8 +77,18 @@ public static class ModStore
         if (string.IsNullOrWhiteSpace(id))
             throw new InvalidDataException("it has no \"id\"");
         string name = Get("name") is { Length: > 0 } n ? n : id;
+        JsonNode? Node(string key) => obj.FirstOrDefault(p => p.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Value;
+        var conflicts = new List<string>();
+        if (Node("conflicts") is JsonArray arr)
+            foreach (JsonNode? item in arr)
+                if (item is JsonValue v && v.TryGetValue(out string? other) && other.Length > 0)
+                    conflicts.Add(other);
         return new ModInfo(id, name, Get("version") ?? "0.0.0", Get("author") ?? "", Get("description") ?? "", Get("assembly"), Get("meridian"), dir,
-            Updates: Get("updates") is { Length: > 0 } u ? u.Trim() : null);
+            Updates: Get("updates") is { Length: > 0 } u ? u.Trim() : null)
+        {
+            HasPatcher = Node("patcher") is JsonObject,
+            Conflicts = conflicts,
+        };
     }
 
     // ------------------------------------------------------------------ enable / disable
@@ -125,6 +142,38 @@ public static class ModStore
         string temp = path + ".tmp";
         File.WriteAllText(temp, obj.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         File.Move(temp, path, overwrite: true);
+
+        // A mod that changes the game's files: put the game's files in step with the switch now.
+        ModInfo? mod = List(game).FirstOrDefault(m => m.Id.Equals(modId, StringComparison.OrdinalIgnoreCase));
+        if (mod is { HasPatcher: true } && Installer.RepatchForMods(game) is { } result && enabled
+            && result.Failed.FirstOrDefault(f => f.Id.Equals(modId, StringComparison.OrdinalIgnoreCase)) is { } failed)
+            throw new InvalidOperationException($"{mod.Name} is on, but its change to the game's files failed, so it won't load: {failed.Error}");
+    }
+
+    /// <summary>
+    /// Pairs of enabled mods that say they conflict (either one naming the other in "conflicts").
+    /// </summary>
+    public static List<(ModInfo A, ModInfo B)> Conflicts(IReadOnlyList<ModInfo> mods, Func<ModInfo, bool> isEnabled)
+    {
+        var on = mods.Where(m => m.Problem == null && isEnabled(m)).ToList();
+        var pairs = new List<(ModInfo, ModInfo)>();
+        for (int i = 0; i < on.Count; i++)
+            for (int j = i + 1; j < on.Count; j++)
+                if (on[i].Conflicts.Contains(on[j].Id, StringComparer.OrdinalIgnoreCase) || on[j].Conflicts.Contains(on[i].Id, StringComparer.OrdinalIgnoreCase))
+                    pairs.Add((on[i], on[j]));
+        return pairs;
+    }
+
+    /// <summary>Why an enabled mod's change to the game's files is not in place, or null if it is (or it has none).</summary>
+    public static string? PatchProblem(GameInstall game, ModInfo mod, PatchRecord? record)
+    {
+        if (!mod.HasPatcher)
+            return null;
+        if (record?.Failed.FirstOrDefault(f => f.Id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase)) is { } failed)
+            return $"Its change to the game's files failed, so it won't load: {failed.Error}";
+        if (record?.Mods.Any(a => a.Id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase) && a.Version == mod.Version) != true)
+            return "Its change to the game's files is not applied yet. Press Repair on the Play page.";
+        return null;
     }
 
     private static JsonNode? ReadConfig(GameInstall game)
@@ -138,7 +187,8 @@ public static class ModStore
 
     // ------------------------------------------------------------------ zip install / remove
 
-    public sealed record ZipResult(ModInfo Mod, ModInfo? Replaced);
+    /// <param name="PatchProblem">Set when the mod changes the game's files and that failed (the mod itself is installed).</param>
+    public sealed record ZipResult(ModInfo Mod, ModInfo? Replaced, string? PatchProblem = null);
 
     /// <summary>
     /// Installs a mod zip. The zip must hold manifest.json at its top level or inside exactly one top folder.
@@ -197,7 +247,24 @@ public static class ModStore
             if (Directory.Exists(final))
                 Directory.Delete(final, recursive: true);
             Directory.Move(staging, final);
-            return new ZipResult(manifest with { Directory = final }, replaced);
+
+            ModInfo installed = ReadManifest(final) ?? manifest with { Directory = final };
+            string? patchProblem = null;
+            if (installed.HasPatcher || replaced?.HasPatcher == true)
+            {
+                try
+                {
+                    if (Installer.RepatchForMods(game) is { } result
+                        && result.Failed.FirstOrDefault(f => f.Id.Equals(installed.Id, StringComparison.OrdinalIgnoreCase)) is { } failed
+                        && !DisabledIds(game).Contains(installed.Id))
+                        patchProblem = $"{installed.Name} is installed, but its change to the game's files failed, so it won't load: {failed.Error}";
+                }
+                catch (Exception e) when (e is PatcherException or IOException or UnauthorizedAccessException)
+                {
+                    patchProblem = $"{installed.Name} is installed, but the game's files could not be patched for it: {e.Message}";
+                }
+            }
+            return new ZipResult(installed, replaced, patchProblem);
         }
         finally
         {
@@ -239,5 +306,7 @@ public static class ModStore
         GameProcess.ThrowIfRunning(game);
         if (Directory.Exists(mod.Directory))
             Directory.Delete(mod.Directory, recursive: true);
+        if (mod.HasPatcher)
+            Installer.RepatchForMods(game); // takes its changes back out of the game's files
     }
 }

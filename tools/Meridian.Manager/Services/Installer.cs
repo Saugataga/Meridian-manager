@@ -72,16 +72,46 @@ public static class Installer
             return new GameStatus(InstallState.Incompatible, game, gameVersion, installed, payload, patch, why);
 
         InstallState state;
+        string? problem = null;
         if (installed == null)
             state = patch == PatchState.Patched ? InstallState.NeedsRepair : InstallState.NotInstalled;
         else if (patch == PatchState.Unpatched)
             state = InstallState.NeedsRepair;
         else if (payload != null && IsNewer(payload, installed))
             state = InstallState.OutOfDate;
+        else if (PendingModPatches(game) is { } pending)
+        {
+            // A mod that changes the game's files was added, changed, or turned on or off outside the Manager.
+            state = InstallState.NeedsRepair;
+            problem = pending;
+        }
         else
             state = InstallState.Installed;
 
-        return new GameStatus(state, game, gameVersion, installed, payload, patch, null);
+        return new GameStatus(state, game, gameVersion, installed, payload, patch, problem);
+    }
+
+    private static string? PendingModPatches(GameInstall game)
+    {
+        try
+        {
+            return DesktopPatcher.PendingModPatches(game);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Patches the game again for its mods' install-time patchers, if Meridian is installed (an
+    /// install or repair patches anyway). Returns null when nothing was run.
+    /// </summary>
+    public static PatchResult? RepatchForMods(GameInstall game)
+    {
+        if (!File.Exists(Path.Combine(game.MeridianDir, "Meridian.dll")) || DesktopPatcher.GetState(game) != PatchState.Patched)
+            return null;
+        return DesktopPatcher.Patch(game);
     }
 
     /// <summary>

@@ -27,6 +27,7 @@ public sealed class ModInfo
 public static class ModLoader
 {
     private static readonly List<ModInfo> mods = new();
+    private static readonly Dictionary<Assembly, string> modAssemblies = new();
 
     /// <summary>Every mod Meridian found this run, in load order, with its state.</summary>
     public static IReadOnlyList<ModInfo> Mods => mods;
@@ -122,6 +123,8 @@ public static class ModLoader
             }
             if (!Versions.AtLeast(MeridianInfo.VersionText, mod.Manifest.MinMeridianVersion))
                 mod.Problem = $"needs Meridian {mod.Manifest.MinMeridianVersion} or newer (you have {MeridianInfo.VersionText})";
+            if (mod.Manifest.Patcher != null)
+                mod.Problem ??= PatchRecordView.Problem(mod.Manifest);
 
             foreach (ModDependency dep in mod.Manifest.Dependencies.Where(d => !d.Optional))
             {
@@ -172,6 +175,11 @@ public static class ModLoader
         foreach (ModInfo mod in found.Where(m => m.Problem == null))
             Visit(mod);
 
+        foreach (ModInfo mod in ordered.Where(m => m.Problem == null))
+            foreach (ModInfo other in ordered.Where(o => o.Problem == null && o != mod))
+                if (mod.Manifest.Conflicts.Contains(other.Manifest.Id, StringComparer.OrdinalIgnoreCase))
+                    Log.Warn($"{mod.Manifest} says it does not work with {other.Manifest}. Both are on; turn one off in Meridian Manager.");
+
         foreach (ModInfo mod in found.Where(m => m.Problem != null))
         {
             if (disabled.Contains(mod.Manifest.Id))
@@ -214,6 +222,8 @@ public static class ModLoader
             MeridianPaths.AddAssemblySearchDir(mod.Directory);
             AssemblyLoadContext context = AssemblyLoadContext.GetLoadContext(typeof(ModLoader).Assembly)!;
             Assembly assembly = context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
+            lock (modAssemblies)
+                modAssemblies[assembly] = manifest.Id;
 
             Type[] entryTypes = assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(Mod)) && !t.IsAbstract).ToArray();
             if (entryTypes.Length != 1)
@@ -239,6 +249,29 @@ public static class ModLoader
         }
 
         Guard(mod, "OnLoad", () => mod.Instance!.OnLoad());
+    }
+
+    /// <summary>The id of the mod whose assembly this is, or null.</summary>
+    internal static string? ModIdOf(Assembly assembly)
+    {
+        lock (modAssemblies)
+            return modAssemblies.GetValueOrDefault(assembly);
+    }
+
+    /// <summary>Calls every loaded mod; a mod that throws is logged and stays loaded.</summary>
+    internal static void ForEachLoaded(string what, Action<Mod> action)
+    {
+        foreach (ModInfo mod in mods.Where(m => m.State == ModState.Loaded && m.Instance != null))
+        {
+            try
+            {
+                action(mod.Instance!);
+            }
+            catch (Exception e)
+            {
+                Log.Error($"{mod.Manifest} failed in {what}.", e);
+            }
+        }
     }
 
     /// <summary>Turns a mod on or off for the next start.</summary>

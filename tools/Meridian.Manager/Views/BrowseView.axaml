@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Meridian.Manager.ViewModels"
+             xmlns:views="using:Meridian.Manager.Views"
+             x:Class="Meridian.Manager.Views.BrowseView"
+             x:DataType="vm:BrowseViewModel">
+  <!-- The mod catalog: the Mods table's layout and type, with the action at the end of each row. -->
+  <Grid Margin="48,36,48,24" RowDefinitions="Auto,Auto,Auto,*,Auto">
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="h1" Text="Browse" />
+        <TextBlock Text="{Binding Summary}" Classes="body muted" />
+        <TextBlock Text="{Binding OfflineText}" Classes="body attention" IsVisible="{Binding IsOffline}" />
+        <TextBlock Text="{Binding LockedText}" Classes="body attention" IsVisible="{Binding IsLocked}" />
+      </StackPanel>
+      <Button Grid.Column="1" Classes="link" Content="Refresh" Command="{Binding Reload}" VerticalAlignment="Top" Margin="0,14,0,0" />
+    </Grid>
+
+    <!-- Search and tag filter. -->
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="28" Margin="0,22,0,0">
+      <TextBox Classes="search" Width="300" Watermark="Search by name, author or tag" Text="{Binding Search}" />
+      <ItemsControl ItemsSource="{Binding Tags}" VerticalAlignment="Center" IsVisible="{Binding HasTagFilters}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="22" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:TagFilterViewModel">
+            <Button Classes="filter" Classes.active="{Binding IsActive}" Content="{Binding Text}" Command="{Binding Choose}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <!-- Column heads, sentence case. -->
+    <Grid Grid.Row="2" ColumnDefinitions="*,150,210,230" Margin="8,22,8,8" IsVisible="{Binding HasRows}">
+      <TextBlock Grid.Column="0" Text="Mod" Classes="small muted" />
+      <TextBlock Grid.Column="1" Text="Author" Classes="small muted" />
+      <TextBlock Grid.Column="2" Text="On this game" Classes="small muted" />
+    </Grid>
+
+    <ScrollViewer Grid.Row="3" IsVisible="{Binding HasRows}">
+      <ItemsControl ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:CatalogRowViewModel">
+            <StackPanel>
+              <Grid ColumnDefinitions="*,150,210,230" Margin="8,14">
+                <StackPanel Grid.Column="0" Spacing="5" Margin="0,0,24,0">
+                  <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Description}" Classes="muted" FontSize="13.5" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding TagsText}" Classes="small faint" IsVisible="{Binding HasTags}" />
+                  <TextBlock Text="{Binding Facts}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HasFacts}"
+                             views:Tones.Tone="{Binding FactsTone}" />
+                  <TextBlock Text="{Binding Note}" Classes="small healthy" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
+                  <TextBlock Text="{Binding Error}" Classes="small error" TextWrapping="Wrap" IsVisible="{Binding HasError}" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding Author}" TextTrimming="CharacterEllipsis" Margin="0,1,12,0" />
+                <Panel Grid.Column="2" Margin="0,1,12,0">
+                  <TextBlock Text="{Binding StateText}" views:Tones.Tone="{Binding StateTone}" IsVisible="{Binding !IsWorking}" />
+                  <TextBlock Text="{Binding Progress}" Classes="muted" IsVisible="{Binding IsWorking}" />
+                </Panel>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="22" HorizontalAlignment="Right" VerticalAlignment="Top">
+                  <Button Classes="link" Content="Open page" Command="{Binding OpenPage}" VerticalAlignment="Center" />
+                  <Button Classes="outline" Content="{Binding ActionText}" Command="{Binding Act}" IsVisible="{Binding HasAction}" Margin="0,-9,0,0" />
+                </StackPanel>
+              </Grid>
+              <Border Height="1" Background="{DynamicResource RowLineBrush}" Margin="8,0" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <TextBlock Grid.Row="3" Text="No mod in the catalog matches that." Classes="body muted" Margin="0,24,0,0" VerticalAlignment="Top"
+               IsVisible="{Binding ShowNoMatch}" />
+    <TextBlock Grid.Row="3" Text="{Binding FailedText}" Classes="body error" Margin="0,24,0,0" VerticalAlignment="Top"
+               IsVisible="{Binding HasFailed}" />
+
+    <TextBlock Grid.Row="4" Classes="small muted" Margin="0,12,0,0" TextWrapping="Wrap"
+               Text="Mods in the catalog are made by their authors, not by Meridian. Read a mod's page before you install it." />
+  </Grid>
+</UserControl>

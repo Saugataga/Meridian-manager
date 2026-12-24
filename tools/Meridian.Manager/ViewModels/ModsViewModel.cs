@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Meridian.Manager.Services;
+using Meridian.Patcher;
 
 namespace Meridian.Manager.ViewModels;
 
@@ -11,7 +12,7 @@ public sealed class ModRowViewModel : ObservableObject
     private string? rowError;
 
     public ModRowViewModel(ModsViewModel owner, ModInfo info, bool enabled, ModRun? run, bool gameRunning, bool hasSession,
-        ReleaseInfo? update = null, string? updateProgress = null)
+        ReleaseInfo? update = null, string? updateProgress = null, string? conflict = null, string? patchProblem = null)
     {
         this.owner = owner;
         Info = info;
@@ -19,6 +20,11 @@ public sealed class ModRowViewModel : ObservableObject
         UpdateProgress = updateProgress;
         this.enabled = enabled;
         (SessionText, SessionTone, SessionReason) = Describe(info, enabled, run, gameRunning, hasSession);
+        if (enabled && info.Problem == null && patchProblem != null)
+            (SessionText, SessionTone, SessionReason) = ("not patched", Tone.Error, patchProblem);
+        else if (enabled && info.Problem == null && conflict != null)
+            (SessionText, SessionTone) = ("conflict", Tone.Attention);
+        Warning = enabled ? conflict : null;
         ToggleExpanded = new RelayCommand(() => owner.Expand(this));
         OpenFolder = new RelayCommand(() => owner.OpenModFolder(this));
         Remove = new RelayCommand(() => owner.RemoveAsync(this));
@@ -47,6 +53,10 @@ public sealed class ModRowViewModel : ObservableObject
     public Tone SessionTone { get; }
     public string? SessionReason { get; }
     public bool HasSessionReason => SessionReason != null;
+
+    /// <summary>Another enabled mod says it can't run with this one.</summary>
+    public string? Warning { get; }
+    public bool HasWarning => Warning != null;
     public bool ShowSeeLog => SessionTone == Tone.Error && Info.Problem == null;
 
     public RelayCommand ToggleExpanded { get; }
@@ -213,16 +223,27 @@ public sealed class ModsViewModel : ObservableObject
 
     public string DragDetail { get; private set; } = "";
 
+    /// <summary>Enabled mods that say they can't run together, as one line; null when there are none.</summary>
+    public string? ConflictText { get; private set; }
+    public bool HasConflicts => ConflictText != null;
+
     public void Update()
     {
         string? open = Rows.FirstOrDefault(r => r.IsExpanded)?.Info.Id;
         Rows.Clear();
+        List<(ModInfo A, ModInfo B)> conflicts = ModStore.Conflicts(main.Mods, main.IsEnabled);
+        ConflictText = conflicts.Count == 0 ? null
+            : string.Join(" ", conflicts.Select(c => $"{c.A.Name} and {c.B.Name} don't work together. Turn one of them off."));
+        PatchRecord? record = main.Game == null ? null : PatchRecord.Read(main.Game);
         foreach (ModInfo mod in main.Mods)
         {
             ModRun? run = main.LastSession?.Mods.GetValueOrDefault(mod.Id);
             ReleaseInfo? update = updates.GetValueOrDefault(mod.Id) is { } u && Installer.IsNewer(u.Version, mod.Version) ? u : null;
+            string? conflict = conflicts.Where(c => c.A == mod || c.B == mod).Select(c => c.A == mod ? c.B : c.A)
+                .Select(other => $"{other.Name} is also on, and the two don't work together. Turn one of them off.").FirstOrDefault();
+            string? patchProblem = main.Game == null ? null : ModStore.PatchProblem(main.Game, mod, record);
             var row = new ModRowViewModel(this, mod, main.IsEnabled(mod), run, main.IsGameRunning, main.LastSession != null,
-                update, updating.GetValueOrDefault(mod.Id));
+                update, updating.GetValueOrDefault(mod.Id), conflict, patchProblem);
             if (mod.Id == open)
                 row.IsExpanded = true;
             Rows.Add(row);
@@ -308,6 +329,11 @@ public sealed class ModsViewModel : ObservableObject
             InstallError = error;
             return;
         }
+        if (result?.PatchProblem != null)
+        {
+            InstallError = result.PatchProblem;
+            return;
+        }
         if (result != null)
         {
             InstallNote = result.Replaced != null
@@ -349,6 +375,22 @@ public sealed class ModsViewModel : ObservableObject
             else
                 updates.Remove(targets[i].Id);
         }
+        Update();
+    }
+
+    /// <summary>
+    /// A newer release found through the catalog (Browse page). Only for mods whose manifest has no "updates" field:
+    /// a mod that names its own repository is checked there.
+    /// </summary>
+    internal void SetCatalogUpdate(string id, ReleaseInfo? release)
+    {
+        if (main.Mods.FirstOrDefault(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) is not { Problem: null } mod
+            || UpdateService.ParseGitHub(mod.Updates) != null)
+            return;
+        if (release != null)
+            updates[id] = release;
+        else
+            updates.Remove(id);
         Update();
     }
 

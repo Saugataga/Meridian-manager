@@ -5,6 +5,7 @@ using Cultivation.Sim.Items;
 using Cultivation.Sim.Professions;
 using Cultivation.Sim.Worlds;
 using Godot;
+using HeavenDefier.Features;
 using Meridian;
 using Meridian.UI;
 
@@ -43,6 +44,7 @@ internal sealed class ItemsPage : IPage
         BuildMaterials(page);
         BuildMade(page);
         BuildTreasures(page);
+        BuildEndless(page);
         BuildBag(page);
     }
 
@@ -105,6 +107,17 @@ internal sealed class ItemsPage : IPage
                 i => { S.ItemQuality = i; HeavenDefierMod.Save(); });
     }
 
+    // --- Endless stock ----------------------------------------------------------------------------
+
+    private static void BuildEndless(PageBuilder page)
+    {
+        page.Section("Using things up", "A setting: it holds for every journey until you change it. It helps your own character only.")
+            .Toggle("Endless stock", "What you swallow, throw, sow, craft with, sell or hand over of anything that stacks (materials, seeds, pills, talismans, poisons, trade goods) stays in your bag. The buyer or the one you give to still gets it. Putting things in your abode's storehouse still moves them. Gear and manuals are not touched.",
+                () => S.EndlessStock,
+                on => HeavenDefierMod.Set(() => S.EndlessStock = on, $"Endless stock {(on ? "on" : "off")}"))
+            .Unavailable(Hooks.Why(EndlessStockFeature.EndlessFeature));
+    }
+
     // --- Materials --------------------------------------------------------------------------------
 
     private static void BuildMaterials(PageBuilder page)
@@ -122,17 +135,20 @@ internal sealed class ItemsPage : IPage
                 counts[m.Grade]++;
         var grades = Enumerable.Range(1, Item.TopGrade)
             .Select(g => $"{Item.GradeName(g)} grade ({counts[g]})")
+            .Prepend($"Every grade ({ItemEdits.Catalog.Count()})")
             .ToList();
 
         page.Section("Materials")
             .Row("Add a material", "Search the catalog by name, kind, element or grade.", Opener(picker))
-            .ChoiceAction("Every material of a grade", "The amount of each one in the catalog of that grade, e.g. every Primordial material.",
-                grades, "Add",
+            .ChoiceAction("Every material", "The amount of each one in the catalog, of one grade or of all of them, e.g. every Primordial material.",
+                grades, "Add all",
                 i => Add((w, c) =>
                 {
-                    int grade = i + 1;
-                    int kinds = ItemEdits.AddGrade(w, c, grade);
                     string bag = Target.IsPlayer ? "your bag" : $"{c.FullName}'s bag";
+                    if (i == 0)
+                        return $"Added to {bag}: {ItemEdits.Amount:N0} of each of {ItemEdits.AddAllMaterials(w, c)} materials.";
+                    int grade = i;
+                    int kinds = ItemEdits.AddGrade(w, c, grade);
                     return $"Added to {bag}: {ItemEdits.Amount:N0} of each of {kinds} {Item.GradeName(grade)}-grade materials.";
                 }));
     }
@@ -177,8 +193,37 @@ internal sealed class ItemsPage : IPage
 
         page.Section("Crafted goods and manuals")
             .Row("Add a crafted good", "From the world's recipes: pills by recipe, talismans, weapons, armour and the rest. The world gains recipes as its craftsmen work.", Opener(made))
-            .Row("Add a manual", "Any art that can be handed on, known or not.", Opener(manuals));
+            .ChoiceAction("Every crafted good", "One of each recipe known in the world: the amount of what stacks, a single piece of gear, disks and puppets.",
+                MadeGroups.Select(g => g.Label).ToList(), "Add all",
+                i => Add((w, c) =>
+                {
+                    int n = ItemEdits.AddAllMade(w, c, MadeGroups[i].Has);
+                    string bag = Target.IsPlayer ? "your bag" : $"{c.FullName}'s bag";
+                    return n == 0 ? "The world knows no such recipe yet." : $"Added to {bag}: the goods of {n} recipes.";
+                }))
+            .Row("Add a manual", "Any art that can be handed on, known or not.", Opener(manuals))
+            .ChoiceAction("Every manual", "One manual of each art that can be handed on, of one grade or of all. A manual already in the bag is not added again.",
+                Enumerable.Range(1, Item.TopGrade).Reverse().Select(g => $"{Item.GradeName(g)} grade").Prepend("Every grade").ToList(), "Add all",
+                i => Add((w, c) =>
+                {
+                    int? grade = i == 0 ? null : Item.TopGrade + 1 - i;
+                    int n = ItemEdits.AddAllManuals(w, c, grade);
+                    string bag = Target.IsPlayer ? "your bag" : $"{c.FullName}'s bag";
+                    return n == 0 ? $"No new manual to add to {bag}." : $"Added to {bag}: {n} manual{(n == 1 ? "" : "s")}.";
+                }));
     }
+
+    /// <summary>The groups "Every crafted good" offers, by what the recipe makes.</summary>
+    private static readonly (string Label, Func<ItemKind, bool> Has)[] MadeGroups =
+    {
+        ("Pills", k => k == ItemKind.Pill),
+        ("Talismans", k => k == ItemKind.Talisman),
+        ("Poisons", k => k == ItemKind.Poison),
+        ("Weapons, armour and accessories", k => k is ItemKind.Weapon or ItemKind.Armor or ItemKind.Accessory),
+        ("Crafting tools", k => k == ItemKind.Tool),
+        ("Formation disks and puppets", k => k is ItemKind.FormationDisk or ItemKind.Puppet),
+        ("Everything", _ => true),
+    };
 
     private static List<ItemPicker.Entry> GatherDesigns(World w, Character _)
     {

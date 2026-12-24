@@ -54,6 +54,19 @@ public sealed class HeavenDefierMod : Mod
             Ui.Toast(changed == 0 ? "Every switch already follows the game's own way." : $"All switches reset: {changed} back to the game's own way.", ToastKind.Success);
         }, Group);
 
+        // The first presets in the Presets page's list, in the order they were first saved.
+        for (int slot = 1; slot <= Pages.PresetsPage.HotkeySlots; slot++)
+        {
+            int index = slot - 1;
+            Hotkeys.Register($"meridian.heavendefier.preset-{slot}", $"Apply preset {slot}", KeyCombo.None, () =>
+            {
+                if (index < Presets.All.Count)
+                    Pages.PresetsPage.ApplyAndTell(Presets.All[index]);
+                else
+                    Ui.Toast($"There is no preset {index + 1}. Save one on the Presets page.", ToastKind.Warning);
+            }, Group);
+        }
+
         Hotkeys.Register("meridian.heavendefier.perfect-tempering", "Turn perfect tempering on / off", KeyCombo.None, () =>
             Set(() => Settings.PerfectTempering = !Settings.PerfectTempering,
                 $"Perfect tempering {(Settings.PerfectTempering ? "off" : "on")}"), Group);

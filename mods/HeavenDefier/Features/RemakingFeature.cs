@@ -44,7 +44,8 @@ internal static class RemakingFeature
         for (int i = 0; i < shift.Length; i++)
         {
             string name = Attributes.Names[i];
-            shift[i] = c.Attributes.Max(name) - 150 + Math.Max(0, line.Attributes.GetValueOrDefault(name));
+            // Max also counts the room the Nine Turns give (TurnRoom, 0.14.11), which is not part of the shift.
+            shift[i] = c.Attributes.Max(name) - c.Attributes.TurnRoom - 150 + Math.Max(0, line.Attributes.GetValueOrDefault(name));
         }
         c.Attributes.SetCapShift(shift);
     }

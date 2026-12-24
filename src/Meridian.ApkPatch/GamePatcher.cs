@@ -153,10 +153,10 @@ public static class GamePatcher
             ?? throw new PatcherException($"Entry method {EntryType}.{EntryMethod} not found. Meridian needs an update.");
     }
 
-    private static bool IsPatched(ModuleDefinition module) =>
+    public static bool IsPatched(ModuleDefinition module) =>
         FindEntry(module).Body.Instructions.Any(i => i.OpCode == OpCodes.Ldstr && (string)i.Operand == Marker);
 
-    private static void Inject(ModuleDefinition module)
+    public static void Inject(ModuleDefinition module)
     {
         MethodDefinition entry = FindEntry(module);
         var refs = new References(module);

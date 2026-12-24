@@ -26,6 +26,7 @@ internal static class GameHooks
         ReadyHooked = Hook(harmony, ReadyTarget, nameof(MainReadyPostfix), "GameReady will not fire", out string result);
         ReadyHookResult = result;
         Hook(harmony, "SandboxCultivation.GameSession:Save", nameof(SavePostfix), "Events.Saved will not fire", out _);
+        SaveHooks.Install(harmony);
     }
 
     internal static void InstallFailed(Exception e)

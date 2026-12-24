@@ -7,4 +7,7 @@ public sealed partial class Settings
 
     /// <summary>The work of added materials and crafted goods: an index into <see cref="ItemEdits.Qualities"/>.</summary>
     public int ItemQuality { get; set; } = 2;
+
+    /// <summary>What the player uses, spends or hands over of a stacking item stays in the bag (see Features/EndlessStockFeature.cs).</summary>
+    public bool EndlessStock { get; set; }
 }

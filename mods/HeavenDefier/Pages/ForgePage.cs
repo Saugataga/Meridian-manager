@@ -15,15 +15,16 @@ namespace HeavenDefier.Pages;
 /// <summary>
 /// Things made for you rather than by you: a piece designed to order by the game's own master
 /// designer (as its legends and masters design theirs) and finished as a masterpiece, with no
-/// craft skill, materials or abode asked; and spirit flames of any grade and nature, taken into
-/// the body or set burning in the wild.
+/// craft skill, materials or abode asked; an item put together by hand from the virtues the
+/// crafts can give; and spirit flames of any grade and nature, taken into the body or set burning
+/// in the wild.
 /// </summary>
 internal sealed class ForgePage : IPage
 {
     public int Order => 53;
     public string Id => "meridian.heavendefier.forge";
     public string Title => "Heaven's Forge";
-    public string Subtitle => "Pieces made to order, and spirit flames of any grade.";
+    public string Subtitle => "Pieces made to order, items put together by hand, and spirit flames of any grade.";
 
     private static Character? Who => Target.Current;
 
@@ -70,6 +71,7 @@ internal sealed class ForgePage : IPage
             .ToList();
 
         BuildOrder(page);
+        BuildCustom(page);
         BuildFlames(page);
     }
 
@@ -165,6 +167,259 @@ internal sealed class ForgePage : IPage
         string bag = Target.IsPlayer ? "your bag" : $"{c.FullName}'s bag";
         Ui.Toast($"Into {bag}: {item.Name}, {Item.GradeName(item.Grade)} grade. {item.Summary}", ToastKind.Success);
     }
+
+    // --- Custom item -----------------------------------------------------------------------------
+
+    /// <summary>
+    /// A kind the custom section makes, and the crafts whose virtues it may carry. An item is a
+    /// kind, a grade, a quality and a list of effects (type, magnitude, element, and for an
+    /// attribute boost the attribute in Param); the game reads these, not the recipe, when the item
+    /// is used or worn, and saves them with the item. So only what a craft of the game can put on
+    /// that kind is offered: the aspect virtues and paired virtues of each craft (DesignOptimizer).
+    /// </summary>
+    private sealed record CustomKind(string Name, ItemKind Kind, (Profession Craft, ItemKind Output)[] Crafts);
+
+    private static readonly CustomKind[] CustomKinds =
+    {
+        new("Pill", ItemKind.Pill, new[] { (Profession.Alchemy, ItemKind.Pill) }),
+        new("Talisman", ItemKind.Talisman, new[] { (Profession.Talismans, ItemKind.Talisman) }),
+        new("Poison", ItemKind.Poison, new[] { (Profession.Alchemy, ItemKind.Poison) }),
+        new("Weapon", ItemKind.Weapon, new[] { (Profession.Forging, ItemKind.Weapon) }),
+        new("Armour", ItemKind.Armor, new[] { (Profession.Forging, ItemKind.Armor) }),
+        new("Accessory", ItemKind.Accessory, new[] { (Profession.Forging, ItemKind.Accessory), (Profession.Alchemy, ItemKind.Accessory), (Profession.Divination, ItemKind.Accessory) }),
+    };
+
+    /// <summary>The attributes the crafts boost (CraftingRules picks one of these by element).</summary>
+    private static readonly string[] BoostedAttributes = { "Strength", "Agility", "Constitution", "Spirit", "Comprehension" };
+
+    private sealed record Virtue(EffectType Type, string? Param, string Label);
+
+    private const int VirtueRows = 4;
+
+    private static List<Virtue> Virtues = new();
+    private static readonly Dictionary<ItemKind, HashSet<EffectType>> Carries = new();
+
+    private static int customKind, customGrade = 7, customQuality = 4, customElement, customForm, customSlot;
+    private static string customName = "";
+    private static readonly int[] virtue = new int[VirtueRows];
+    private static readonly double[] power = { 100, 100, 100, 100 };
+    private static int custom;
+
+    private static HashSet<EffectType> CarriedBy(CustomKind k)
+    {
+        if (Carries.TryGetValue(k.Kind, out var set))
+            return set;
+        set = new HashSet<EffectType>();
+        foreach ((Profession craft, ItemKind output) in k.Crafts)
+        {
+            try
+            {
+                set.UnionWith(DesignOptimizer.Aims(craft, output));
+                set.UnionWith(DesignOptimizer.PairAims(craft, output));
+            }
+            catch (Exception e)
+            {
+                HeavenDefierMod.Instance.Log.Warn($"could not read the virtues of a {k.Name.ToLowerInvariant()}: {e.Message}");
+            }
+        }
+        return Carries[k.Kind] = set;
+    }
+
+    private static List<Virtue> GatherVirtues()
+    {
+        var list = new List<Virtue>();
+        foreach (EffectType t in CustomKinds.SelectMany(CarriedBy).Distinct().OrderBy(t => Fields.Spaced(t), StringComparer.Ordinal))
+        {
+            if (t == EffectType.AttributeBoost)
+                list.AddRange(BoostedAttributes.Select(a => new Virtue(t, a, $"{a} boost")));
+            else
+                list.Add(new Virtue(t, null, Fields.Spaced(t)));
+        }
+        return list.OrderBy(v => v.Label, StringComparer.Ordinal).ToList();
+    }
+
+    private static void BuildCustom(PageBuilder page)
+    {
+        Virtues = GatherVirtues();
+        List<GearSlot> allSlots = GearSlots.Armour.Concat(GearSlots.Accessories).ToList();
+        string[] virtueNames = Virtues.Select(v => v.Label).Prepend("None").ToArray();
+
+        SectionBuilder section = page.Section("Custom item", "Put an item together by hand: its kind, name, grade and the virtues it carries, each as strong as you say. Only virtues the game's crafts can give that kind are kept.").RequiresJourney()
+            .Choice("Kind", "What is made.", CustomKinds.Select(k => k.Name).ToArray(), () => customKind, i => customKind = i)
+            .TextField("Name", "Its name in the bag.", "Heaven-made", () => customName, t => customName = t)
+            .Choice("Grade", "Primordial is the highest the world knows. Worn attribute boosts are held to what a piece of its grade can carry.", Enumerable.Range(1, 7).Select(Item.GradeName).ToArray(), () => customGrade - 1, i => customGrade = i + 1)
+            .Choice("Quality", "Its work. Better work leaves less pill toxin and sells for more.", ItemEdits.Qualities.Select(q => q.Name).ToArray(), () => customQuality, i => customQuality = i)
+            .Choice("Element", "The element of the item and its virtues.", AllElements.Select(e => e.ToString()).Prepend("None").ToArray(), () => customElement, i => customElement = i)
+            .Choice("Weapon form", "For a weapon: the form it takes, which the arts it serves follow.",
+                WeaponForms.All.Select(f => WeaponForms.Name(f)).Prepend("As its name says").ToArray(), () => customForm, i => customForm = i)
+            .Choice("Worn on", "For armour or an accessory: where it is worn.",
+                allSlots.Select(s => GearSlots.Name(s)).Prepend("The usual place").ToArray(), () => customSlot, i => customSlot = i);
+
+        for (int row = 0; row < VirtueRows; row++)
+        {
+            int r = row;
+            section
+                .Choice($"Virtue {r + 1}", r == 0 ? "What it does when used or worn." : "", virtueNames, () => virtue[r], i => virtue[r] = i)
+                .Number($"Strength {r + 1}", r == 0 ? "How strong the virtue is, in the game's own measure: e.g. the healing a pill gives or the damage a weapon adds." : "",
+                    1, 1_000_000, () => power[r], v => power[r] = v);
+        }
+
+        section
+            .Text(() => $"{A(CustomKinds[customKind].Name)} can carry: {CarryText(CustomKinds[customKind])}.")
+            .Text(() => Game.World is { } w ? HintText(w) : "")
+            .Button("Make it", "Made for the one the pages edit, into their bag. What stacks comes in the amount set on the Items page.", "Make", () => Fields.OnTarget(MakeCustom))
+            .Text(() => $"Items made: {custom}.");
+    }
+
+    private static string CarryText(CustomKind k)
+    {
+        HashSet<EffectType> set = CarriedBy(k);
+        if (k.Kind == ItemKind.Talisman)
+            return string.Join(", ", Virtues.Where(v => set.Contains(v.Type)).Select(v => v.Label.ToLowerInvariant())) + $", at most {CraftingRules.TalismanEffects}";
+        return string.Join(", ", Virtues.Where(v => set.Contains(v.Type)).Select(v => v.Label.ToLowerInvariant()));
+    }
+
+    /// <summary>"A pill", "An accessory".</summary>
+    private static string A(string kind) => ("aeiou".Contains(char.ToLowerInvariant(kind[0])) ? "An " : "A ") + kind.ToLowerInvariant();
+
+    /// <summary>What the world's recipes of each kind make at flawless work: the grade the item comes out at, and its effects.</summary>
+    private static readonly Dictionary<ItemKind, List<(int Grade, List<Effect> Effects)>> recipeItems = new();
+    private static (WeakReference<World>? World, int Designs) madeFrom; // weak: a world left behind is not kept alive
+
+    private static List<(int Grade, List<Effect> Effects)> MadeOf(World w, ItemKind kind)
+    {
+        if (madeFrom.World is null || !madeFrom.World.TryGetTarget(out World? was) || !ReferenceEquals(was, w) || madeFrom.Designs != w.Designs.Count)
+        {
+            recipeItems.Clear();
+            madeFrom = (new WeakReference<World>(w), w.Designs.Count);
+        }
+        if (recipeItems.TryGetValue(kind, out var list))
+            return list;
+        list = new List<(int, List<Effect>)>();
+        foreach (Design d in w.Designs.Values.Where(d => d.Output == kind && ItemEdits.Makeable(d)))
+        {
+            try
+            {
+                // The item's grade can differ from the recipe's: the game regrades it by what it carries.
+                Item i = CraftingRules.MakeItem(d, 1.0, null);
+                list.Add((i.Grade, i.Effects));
+            }
+            catch
+            {
+                // a recipe the game cannot make now is no guide
+            }
+        }
+        return recipeItems[kind] = list;
+    }
+
+    /// <summary>"The best Immortal armour of this world's recipes gives defense about 80." Made flawless.</summary>
+    private static string HintText(World w)
+    {
+        CustomKind k = CustomKinds[customKind];
+        var chosen = virtue.Where(v => v > 0).Select(v => Virtues[v - 1]).Where(v => CarriedBy(k).Contains(v.Type)).Distinct().ToList();
+        if (chosen.Count == 0)
+            return "";
+        var items = MadeOf(w, k.Kind).Where(m => m.Grade == customGrade).ToList();
+        var parts = new List<string>();
+        foreach (Virtue v in chosen)
+        {
+            double best = items
+                .SelectMany(m => m.Effects)
+                .Where(e => e.Type == v.Type && (v.Param == null || e.Param == v.Param))
+                .Select(e => e.Magnitude)
+                .DefaultIfEmpty(0)
+                .Max();
+            if (best > 0)
+                parts.Add($"{v.Label.ToLowerInvariant()} {best:0.#}");
+        }
+        string what = $"{Item.GradeName(customGrade)} {k.Name.ToLowerInvariant()}";
+        return parts.Count == 0
+            ? $"No {what} made from this world's recipes carries these, to compare with."
+            : $"The best {what} made from this world's recipes, at flawless work, carries {string.Join(", ", parts)}.";
+    }
+
+    private static void MakeCustom(World w, Character c)
+    {
+        CustomKind k = CustomKinds[customKind];
+        HashSet<EffectType> carries = CarriedBy(k);
+        Element? elem = customElement > 0 ? AllElements[customElement - 1] : null;
+
+        var effects = new List<Effect>();
+        var setAside = new List<string>();
+        for (int r = 0; r < VirtueRows; r++)
+        {
+            if (virtue[r] <= 0)
+                continue;
+            Virtue v = Virtues[virtue[r] - 1];
+            if (!carries.Contains(v.Type))
+            {
+                setAside.Add(v.Label.ToLowerInvariant());
+                continue;
+            }
+            double magnitude = Math.Clamp(Math.Round(power[r], 1), 1, 1_000_000);
+            // The same virtue twice is one virtue, as strong as both.
+            if (effects.FirstOrDefault(e => e.Type == v.Type && e.Param == v.Param) is { } same)
+            {
+                same.Magnitude = Math.Min(1_000_000, same.Magnitude + magnitude);
+                continue;
+            }
+            if (k.Kind == ItemKind.Talisman && effects.Count >= CraftingRules.TalismanEffects)
+            {
+                setAside.Add(v.Label.ToLowerInvariant());
+                continue;
+            }
+            effects.Add(new Effect { Type = v.Type, Magnitude = magnitude, Element = elem, Param = v.Param });
+        }
+        if (effects.Count == 0)
+        {
+            Ui.Toast($"Choose at least one virtue a {k.Name.ToLowerInvariant()} can carry.", ToastKind.Warning);
+            return;
+        }
+
+        string name = string.IsNullOrWhiteSpace(customName) ? $"Heaven-made {k.Name}" : customName.Trim();
+        if (name.Length > Inventory.NameLimit)
+            name = name[..Inventory.NameLimit].Trim();
+
+        var item = new Item
+        {
+            Name = name,
+            Kind = k.Kind,
+            Grade = customGrade,
+            Quality = ItemEdits.Qualities[Math.Clamp(customQuality, 0, ItemEdits.Qualities.Length - 1)].Value,
+            Element = elem,
+            Effects = effects,
+            Description = "Made at heaven's forge.",
+        };
+        if (k.Kind == ItemKind.Weapon)
+            item.WeaponForm = customForm > 0 ? WeaponForms.All[customForm - 1] : WeaponForms.Infer(name);
+        if (k.Kind is ItemKind.Armor or ItemKind.Accessory)
+        {
+            List<GearSlot> allSlots = GearSlots.Armour.Concat(GearSlots.Accessories).ToList();
+            GearSlot? want = customSlot > 0 ? allSlots[customSlot - 1] : null;
+            item.Slot = want is { } s && GearSlots.IsArmour(s) == (k.Kind == ItemKind.Armor) ? s : GearSlots.Default(k.Kind);
+        }
+
+        // Things that stack join a stack of the same name: never let one with other virtues swallow it.
+        if (item.Stackable && c.Inventory.FirstOrDefault(i => Inventory.SameStack(i, item)) is { } stack && !SameVirtues(stack, item))
+        {
+            Ui.Toast($"Something called {name} is already in the bag with other virtues. Give this one another name.", ToastKind.Warning);
+            return;
+        }
+        if (item.Stackable)
+            item.Count = ItemEdits.Amount;
+
+        Item put = Inventory.Add(w, c.Inventory, item);
+        custom++;
+
+        string bag = Target.IsPlayer ? "your bag" : $"{c.FullName}'s bag";
+        string count = item.Stackable ? $"{item.Count:N0}× " : "";
+        string aside = setAside.Count > 0 ? $" Set aside, as a {k.Name.ToLowerInvariant()} cannot carry them: {string.Join(", ", setAside)}." : "";
+        Ui.Toast($"Into {bag}: {count}{put.Name}, {Item.GradeName(put.Grade)} grade. {put.Summary}{aside}", ToastKind.Success);
+    }
+
+    private static bool SameVirtues(Item a, Item b) =>
+        a.Effects.Count == b.Effects.Count
+        && a.Effects.Zip(b.Effects).All(p => p.First.Type == p.Second.Type && p.First.Param == p.Second.Param && Math.Abs(p.First.Magnitude - p.Second.Magnitude) < 0.05);
 
     // --- Spirit flames ----------------------------------------------------------------------------
 

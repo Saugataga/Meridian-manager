@@ -25,10 +25,10 @@
   make_apk.py verify is still used as an independent check.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools/android/make-apk.ps1 -Apk E:\aiconverse\AscensionSandbox-0.14.9-android.apk
+  powershell -ExecutionPolicy Bypass -File tools/android/make-apk.ps1 -Apk E:\aiconverse\AscensionSandbox-0.14.11-android.apk
 #>
 param(
-    [string]$Apk = "E:\aiconverse\AscensionSandbox-0.14.9-android.apk",
+    [string]$Apk = "E:\aiconverse\AscensionSandbox-0.14.11-android.apk",
     [string]$OutDir = "E:\aiconverse\meridian-android",
     # Default: AscensionSandbox-<game version>-meridian.apk
     [string]$OutName = "",
