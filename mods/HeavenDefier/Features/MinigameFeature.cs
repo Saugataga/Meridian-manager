@@ -12,7 +12,7 @@ namespace HeavenDefier.Features;
 /// score, message), which sets Finished, Succeeded and Score (0-1). What follows reads those two
 /// values (crafting quality, breakthrough chance, mastery gain, exam pass...), plus a few games'
 /// own state: a tribulation's body and spirit left (TribulationToll), the fish on the line
-/// (Fishing.Finish), and a tempered move's measures, backlash and release (ArtCreation.TemperMove).
+/// (Fishing.Finish), and a tempered art's measures and backlash (ArtCreation.Create).
 ///
 /// The player plays a minigame on screen in MinigameOverlay; nothing else opens one. NPCs, and the
 /// player's own quick ways ("by instinct", quick crafts), call AutoPlay/Instinct directly and never
@@ -88,8 +88,8 @@ internal static class MinigameFeature
             "The work lives: the dao looks out of it.",
             typeof(ArtworkGame)),
 
-        new("Tempering", Arts, "Tempering a move",
-            "All three measures at 100 and no backlash, released as you chose. Whether the move holds is still a roll.",
+        new("Tempering", Arts, "Tempering an art",
+            "All three measures at 100 and no backlash: the finest quality tempering gives. Whether the art takes is still a roll.",
             typeof(MoveTemperingGame)),
         new("Practice", Arts, "Practising an art",
             "A flawless performance of the full form.",
@@ -146,7 +146,6 @@ internal static class MinigameFeature
     private static AccessTools.FieldRef<FishingGame, int>? casts;
 
     private static AccessTools.FieldRef<MoveTemperingGame, double>? temperFirst, temperSecond, temperInfusion, temperBacklash;
-    private static Action<MoveTemperingGame, string?>? setReleased;
     private static Action<MoveTemperingGame, bool>? setBacklashed;
 
     /// <summary>Games already made perfect, and games already played out by "skip".</summary>
@@ -189,7 +188,6 @@ internal static class MinigameFeature
             temperSecond = AccessTools.FieldRefAccess<MoveTemperingGame, double>("second");
             temperInfusion = AccessTools.FieldRefAccess<MoveTemperingGame, double>("infusion");
             temperBacklash = AccessTools.FieldRefAccess<MoveTemperingGame, double>("backlash");
-            setReleased = Setter<MoveTemperingGame, string?>(nameof(MoveTemperingGame.Released));
             setBacklashed = Setter<MoveTemperingGame, bool>(nameof(MoveTemperingGame.Backlashed));
         });
 
@@ -255,16 +253,13 @@ internal static class MinigameFeature
 
     /// <summary>
     /// "Skip": plays the game's own best moves (what its tips suggest, the same path the game's own
-    /// instinct and test tools take) until it ends. Tempering stops short of the release so the
-    /// player still chooses what the move becomes. If the game doesn't end, the player finishes it.
+    /// instinct and test tools take) until it ends. If the game doesn't end, the player finishes it.
     /// </summary>
     private static void PlayOut(Minigame game)
     {
         for (int i = 0; i < SkipSteps && !game.Finished; i++)
         {
             string best = game.Suggest();
-            if (game is MoveTemperingGame && best.StartsWith("release:", StringComparison.Ordinal))
-                return;
             string? move = Spends(best) ? OtherMove(game) : best;
             if (move == null)
                 return;
@@ -282,7 +277,7 @@ internal static class MinigameFeature
         MinigameView view = game.View();
         return view.Moves.Where(m => m.Enabled).Select(m => m.Id)
             .Concat(view.Cells.Where(c => c.Clickable).Select(c => $"cell:{c.X},{c.Y}"))
-            .FirstOrDefault(id => !Spends(id) && id != "resign" && !id.StartsWith("release:", StringComparison.Ordinal));
+            .FirstOrDefault(id => !Spends(id) && id != "resign");
     }
 
     /// <summary>Makes a finished game a success at its best score, with its own state to match.</summary>
@@ -333,9 +328,8 @@ internal static class MinigameFeature
     }
 
     /// <summary>
-    /// Measures at 100 and no backlash (so TemperMove neither loses the move nor cracks the
-    /// meridians). The release is the player's if they made one; otherwise it is the one the game
-    /// itself would choose (the wanted one, else the first effect, as ReleaseChoice does).
+    /// Measures at 100 and no backlash, so ArtCreation.Create neither loses the art nor hurts the
+    /// spirit, and reads the full score for the art's quality and its chance to take.
     /// </summary>
     private static void PerfectMove(MoveTemperingGame m)
     {
@@ -344,12 +338,5 @@ internal static class MinigameFeature
         temperInfusion!(m) = 100;
         temperBacklash!(m) = 0;
         setBacklashed!(m, false);
-        if (m.Released == null && m.Releases.Count > 0)
-        {
-            string release = m.WantedRelease != null && m.Releases.Any(r => r.Id == m.WantedRelease)
-                ? m.WantedRelease
-                : m.Releases[m.Releases.Count > 1 ? 1 : 0].Id;
-            setReleased!(m, release);
-        }
     }
 }

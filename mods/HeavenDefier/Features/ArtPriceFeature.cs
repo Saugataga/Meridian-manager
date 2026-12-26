@@ -28,7 +28,9 @@ internal static class ArtPriceFeature
     // The reasons the game gives (ArtCreation.Create / TemperMove, Demonic.Yearly).
     private const string KarmaReason = "You give form to a demonic";
     private const string InfamyReason = "giving form to a demonic";
-    private const string RumourReason = "rumours of demonic cultivation";
+    // The yearly infamy of a demonic cultivator: "rumours of demonic cultivation" before 0.14.12,
+    // since then "known for a demonic way", and only once the secret is out (Exposure.Known).
+    private static readonly string[] RumourReasons = { "rumours of demonic cultivation", "known for a demonic way" };
 
     private static Settings S => HeavenDefierMod.Settings;
 
@@ -64,7 +66,7 @@ internal static class ArtPriceFeature
 
     private static bool InfamyPrefix(Character c, int amount, string? why)
         => !(amount > 0 && S.NoDemonicToll && why != null
-             && (why.StartsWith(InfamyReason, StringComparison.Ordinal) || why == RumourReason)
+             && (why.StartsWith(InfamyReason, StringComparison.Ordinal) || RumourReasons.Contains(why))
              && HeavenDefierMod.IsPlayer(c));
 
     private static void YearlyPrefix(out (CultivationState? State, double Foundation, int Failed) __state)

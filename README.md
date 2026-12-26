@@ -2,7 +2,7 @@
 
 A mod loader for **Ascension Sandbox**, with **Heaven Defier**, a trainer built on it, and **Meridian Manager**, a desktop app that installs and updates everything.
 
-Current version **0.3.5**. Made for Ascension Sandbox **0.14.11**. For 0.14.8 or 0.14.9, use Meridian 0.3.3; for 0.13.71 to 0.13.93, Meridian 0.3.1. Windows, and Android through Meridian Loader.
+Current version **0.3.6**. Made for Ascension Sandbox **0.14.14**. For 0.14.11, use Meridian 0.3.5; for 0.14.8 or 0.14.9, Meridian 0.3.3; for 0.13.71 to 0.13.93, Meridian 0.3.1. Windows, and Android through Meridian Loader.
 
 - [Install](#install)
 - [Heaven Defier: every page](#heaven-defier-every-page)
@@ -80,8 +80,8 @@ The paths beyond Golden Immortal.
 
 ### Arts
 - **Practice and study:** mastery speed ×1 to ×100, learned at a glance, no meaning escapes you, steady meridians (no qi deviation), unstrained copying
-- **Creating arts:** sure creation, beyond your realm (no grade cap), endless forging rerolls, flawless traits
-- **Tempering:** perfect measures, unscathed release
+- **Creating arts:** sure creation, beyond your realm (no grade cap), endless forging (set a refined method's traits anew), flawless traits
+- **Tempering:** perfect tempering, unscathed release
 - **Forbidden and demonic:** no price to pay, untainted
 - **On anyone:** learn any art in the world, perfect them all, perfect mastery, raise a grade, refine to full quality, forget
 

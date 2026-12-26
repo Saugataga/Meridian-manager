@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Cultivation.Sim.Arts;
 using Cultivation.Sim.Characters;
 using HarmonyLib;
@@ -16,10 +15,12 @@ namespace HeavenDefier.Features;
 /// manual can be understood at all is TechniqueForge.CanComprehend. Copying a seen art risks
 /// Mimicry.StrainChance.
 ///
-/// Creating: ArtCreation.Assess gives the success chance (rolled once in Create, and, with the
-/// tempering score, in TemperMove where the game caps it at 98%) and refuses grades above
-/// Enlightenment.GradeCap. A method's traits are forged in MethodForging, whose rerolls and locks
-/// come from MethodForging.Allowance; each trait's strength is its Roll (0.75 to 1.25).
+/// Creating: ArtCreation.Assess gives the success chance (rolled once in Create; an art tempered by
+/// hand adds its tempering to it, and the game caps that at 98%) and refuses grades above
+/// Enlightenment.GradeCap. Since 0.14.14 a method's traits are chosen in MethodForging, nothing
+/// rolled: each trait's strength (its Roll, 0.9 to 1.25) is the maker's insight into the dao
+/// concept it rests on, weighed in TraitConcepts.Hold. Refined within its grade, a method keeps its
+/// traits (MethodForging.CannotSet refuses with the SameGrade line).
 /// </summary>
 [Feature]
 internal static class ArtsFeature
@@ -37,12 +38,8 @@ internal static class ArtsFeature
     /// <summary>The highest grade an art can have, and the strongest a method trait can roll.</summary>
     public const int TopGrade = 7;
     public const double BestRoll = 1.25;
-    public const int PlentyRerolls = 99;
 
     private static Settings S => HeavenDefierMod.Settings;
-
-    /// <summary>Method forgings the player opened (MethodForging itself does not know whose it is).</summary>
-    private static readonly ConditionalWeakTable<MethodForging, object> playerForgings = new();
 
     public static void Install(Harmony harmony)
     {
@@ -60,9 +57,8 @@ internal static class ArtsFeature
         Hooks.Patch(harmony, SureCreationFeature, "Cultivation.Sim.Arts.ArtCreation:Assess", typeof(ArtsFeature), postfix: nameof(AssessPostfix));
         Hooks.Patch(harmony, GradeCapFeature, "Cultivation.Sim.Systems.Enlightenment:GradeCap", typeof(ArtsFeature), postfix: nameof(GradeCapPostfix));
 
-        Hooks.Patch(harmony, ForgingFeature, "Cultivation.Sim.Arts.MethodForging:Allowance", typeof(ArtsFeature), postfix: nameof(AllowancePostfix));
-        Hooks.Patch(harmony, BestTraitsFeature, "Cultivation.Sim.Arts.MethodForging:Begin", typeof(ArtsFeature), postfix: nameof(BeginPostfix));
-        Hooks.Patch(harmony, BestTraitsFeature, "Cultivation.Sim.Arts.MethodForging:Reroll", typeof(ArtsFeature), postfix: nameof(RerollPostfix));
+        Hooks.Patch(harmony, ForgingFeature, "Cultivation.Sim.Arts.MethodForging:CannotSet", typeof(ArtsFeature), postfix: nameof(CannotSetPostfix));
+        Hooks.Patch(harmony, BestTraitsFeature, "Cultivation.Sim.Arts.TraitConcepts:Hold", typeof(ArtsFeature), postfix: nameof(HoldPostfix));
     }
 
     // --- Practice and study -------------------------------------------------------------------------
@@ -114,31 +110,19 @@ internal static class ArtsFeature
             __result = TopGrade;
     }
 
-    private static void AllowancePostfix(Character c, Technique t, ref (int Rerolls, int Locks) __result)
+    /// <summary>The game's own refusal for a method refined within its grade: the only one lifted.</summary>
+    private const string SameGrade = "Refined within its grade a method keeps its traits";
+
+    private static void CannotSetPostfix(MethodForging __instance, ref string? __result)
     {
-        if (S.ForgingPlenty && HeavenDefierMod.IsPlayer(c))
-            __result = (Math.Max(__result.Rerolls, PlentyRerolls), Math.Max(__result.Locks, MethodTraits.SlotsFor(t.Grade) - 1));
+        if (__result != null && S.ForgingPlenty && __result.StartsWith(SameGrade, StringComparison.Ordinal) && HeavenDefierMod.IsPlayer(__instance.Maker))
+            __result = null;
     }
 
-    private static void BeginPostfix(Character c, MethodForging __result)
+    /// <summary>Whatever concept a trait rests on holds it up perfectly, as a whole concept does.</summary>
+    private static void HoldPostfix(Character c, ref ConceptHold __result)
     {
-        if (__result == null || !HeavenDefierMod.IsPlayer(c))
-            return;
-        playerForgings.AddOrUpdate(__result, c);
-        if (S.BestMethodTraits)
-            MaxRolls(__result.Method);
-    }
-
-    private static void RerollPostfix(MethodForging __instance, bool __result)
-    {
-        if (__result && S.BestMethodTraits && playerForgings.TryGetValue(__instance, out _))
-            MaxRolls(__instance.Method);
-    }
-
-    /// <summary>Every trait at its strongest roll. Trait kinds are left as they are: choose them in the forge.</summary>
-    private static void MaxRolls(Technique method)
-    {
-        foreach (MethodTrait trait in method.MethodTraits)
-            trait.Roll = BestRoll;
+        if (S.BestMethodTraits && HeavenDefierMod.IsPlayer(c))
+            __result = __result with { Strength = BestRoll };
     }
 }
