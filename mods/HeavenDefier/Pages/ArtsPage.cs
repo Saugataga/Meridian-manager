@@ -14,7 +14,7 @@ internal sealed class ArtsPage : IPage
     public int Order => 40;
     public string Id => "meridian.heavendefier.arts";
     public string Title => "Arts";
-    public string Subtitle => "Methods, arts, mastery, and the moves you temper.";
+    public string Subtitle => "Methods, arts, mastery, and the arts you temper.";
 
     private static readonly double[] Speeds = { 1, 2, 3, 5, 10, 25, 50, 100 };
 
@@ -76,19 +76,19 @@ internal sealed class ArtsPage : IPage
     private static void BuildCreating(PageBuilder page)
     {
         page.Section("Creating arts", "Arts and methods you create in seclusion, and the traits you forge into a method.")
-            .Toggle("Sure creation", "An art you create in seclusion always comes together. A single tempered move still fails 2 times in 100: the game caps it there.",
+            .Toggle("Sure creation", "An art you create in seclusion always comes together. An art tempered by hand still fails 2 times in 100: the game caps it there.",
                 () => S.SureCreation,
                 on => HeavenDefierMod.Set(() => S.SureCreation = on, $"Sure creation {(on ? "on" : "off")}"))
             .Unavailable(Hooks.Why(ArtsFeature.SureCreationFeature))
-            .Toggle("Beyond your realm", "Create arts and temper moves of any grade your grade list offers, whatever your realm, as an enlightenment allows for one grade. The insight each grade asks still holds, and a grade above your realm still spends an enlightenment poured into a move.",
+            .Toggle("Beyond your realm", "Create arts of any grade your grade list offers, whatever your realm, as an enlightenment allows for one grade. The insight each grade asks still holds, and a grade above your realm still spends an enlightenment poured into an art.",
                 () => S.NoArtGradeCap,
                 on => HeavenDefierMod.Set(() => S.NoArtGradeCap = on, $"Beyond your realm {(on ? "on" : "off")}"))
             .Unavailable(Hooks.Why(ArtsFeature.GradeCapFeature))
-            .Toggle("Endless forging", $"Forging a method's traits, after creating or refining it: {ArtsFeature.PlentyRerolls} rerolls, and a lock for every slot but one.",
+            .Toggle("Endless forging", "A method you refine within its grade may have its traits set anew, as raising its grade allows. An Unadorned slot still stays so.",
                 () => S.ForgingPlenty,
                 on => HeavenDefierMod.Set(() => S.ForgingPlenty = on, $"Endless forging {(on ? "on" : "off")}"))
             .Unavailable(Hooks.Why(ArtsFeature.ForgingFeature))
-            .Toggle("Flawless traits", "Every trait in a method you forge comes out at its strongest, and stays so through every reroll. Which traits it holds is still yours to choose.",
+            .Toggle("Flawless traits", "Every trait of a method you make comes out perfect, whatever concept it rests on, as a whole concept would hold it up. A trait resting on nothing stays fair. Which traits it holds is still yours to choose.",
                 () => S.BestMethodTraits,
                 on => HeavenDefierMod.Set(() => S.BestMethodTraits = on, $"Flawless traits {(on ? "on" : "off")}"))
             .Unavailable(Hooks.Why(ArtsFeature.BestTraitsFeature));
@@ -97,13 +97,13 @@ internal sealed class ArtsPage : IPage
     private static void BuildTempering(PageBuilder page)
     {
         page.Section("Tempering",
-                "A tempered move keeps three measures, each out of 100. Attack: power, accuracy, effect. " +
-                "Defense: guard, hold, answer. Movement: speed, evasion, trick. Support: reach, span, ease.")
-            .Toggle("Perfect measures", "Every move you temper keeps 100 in all three. A plain attack release, with no effect chosen, keeps its effect at 0, as the game rules.",
+                "An art of moves may be tempered by hand before you create it. Its three measures, each out of 100, say how well it is tempered: " +
+                "the better, the finer the art comes out and the surer it is to take.")
+            .Toggle("Perfect tempering", "Every art you temper by hand comes out as if tempered perfectly: 100 in all three measures, the finest quality tempering gives and its full help to the chance. An art made by instinct is left as it is.",
                 () => S.PerfectTempering,
-                on => HeavenDefierMod.Set(() => S.PerfectTempering = on, $"Perfect measures {(on ? "on" : "off")}"))
+                on => HeavenDefierMod.Set(() => S.PerfectTempering = on, $"Perfect tempering {(on ? "on" : "off")}"))
             .Unavailable(Hooks.Why(TemperingFeature.PerfectFeature))
-            .Toggle("Unscathed release", "Releasing a strained move never cracks your meridians. Backlash that reaches 100 still loses the move.",
+            .Toggle("Unscathed release", "Releasing a strained art never tears at your meridians. Backlash that reaches 100 still loses the art.",
                 () => S.NoBacklashHarm,
                 on => HeavenDefierMod.Set(() => S.NoBacklashHarm = on, $"Unscathed release {(on ? "on" : "off")}"))
             .Unavailable(Hooks.Why(TemperingFeature.BacklashFeature));
@@ -155,7 +155,7 @@ internal sealed class ArtsPage : IPage
     private static void BuildKnown(PageBuilder page)
     {
         page.Section(() => $"{Target.Whose} arts", "Choose one to act on it below.").RequiresJourney()
-            .Button("Perfect them all", "Every art known to 100% mastery, as if practised to the end; each newly perfected adds its grade to fame, as the game gives. Lone moves are left as they are: they are mastered in the art they are bound into.", "Perfect all",
+            .Button("Perfect them all", "Every art known to 100% mastery, as if practised to the end; each newly perfected adds its grade to fame, as the game gives.", "Perfect all",
                 () => Target.WithTarget(c =>
                 {
                     if (Game.World is not { } w)
@@ -183,7 +183,6 @@ internal sealed class ArtsPage : IPage
                 known.Add((k, t));
         return known
             .OrderByDescending(x => c.Practises(x.T.Id))
-            .ThenBy(x => x.T.IsLoneMove)
             .ThenBy(x => x.T.Kind)
             .ThenByDescending(x => x.T.Grade)
             .ThenBy(x => x.T.Name, StringComparer.Ordinal)
@@ -194,7 +193,7 @@ internal sealed class ArtsPage : IPage
     private static string Line(Character c, Technique t, KnownTechnique k)
     {
         string text = $"{Item.GradeName(t.Grade)} {t.KindName}, quality {t.Quality:P0}. ";
-        text += t.IsLoneMove ? "A lone move." : $"Mastery {k.Mastery:0}%, {ArtMastery.Stage(k.Mastery)}.";
+        text += $"Mastery {k.Mastery:0}%, {ArtMastery.Stage(k.Mastery)}.";
         if (c.Practises(t.Id))
             text += " The method cultivated.";
         if (!ArtStudy.Fits(c, t))
@@ -221,9 +220,7 @@ internal sealed class ArtsPage : IPage
             .Button("Perfect mastery", "To 100%, as if practised to the end.", "Perfect",
                 () => OnChosen((w, c, t, _) =>
                 {
-                    if (t.IsLoneMove)
-                        Ui.Toast("A lone move is mastered in the art it is bound into.", ToastKind.Info);
-                    else if (!ArtEdits.Master(w, c, t.Id))
+                    if (!ArtEdits.Master(w, c, t.Id))
                         Ui.Toast($"The {t.Name} is already perfected.", ToastKind.Info);
                     else
                         Ui.Toast($"The {t.Name} is perfected.", ToastKind.Success);
@@ -258,12 +255,9 @@ internal sealed class ArtsPage : IPage
         if (Chosen(out Character? c, out KnownTechnique? k) is not { } t || c == null || k == null)
             return "Choose an art from the list above.";
         string text = $"{Item.GradeName(t.Grade)} {t.KindName}, quality {t.Quality:P0}: {t.Summary}.";
-        if (!t.IsLoneMove)
-        {
-            text += $" Mastery {k.Mastery:0}%, {ArtMastery.Stage(k.Mastery)}.";
-            if (ArtMastery.Next(k.Mastery, t.Kind) is { } next)
-                text += $" Next: {next}.";
-        }
+        text += $" Mastery {k.Mastery:0}%, {ArtMastery.Stage(k.Mastery)}.";
+        if (ArtMastery.Next(k.Mastery, t.Kind) is { } next)
+            text += $" Next: {next}.";
         if (t.CreatorId == c.Id)
             text += " Of their own making.";
         if (ArtStudy.UnfitLine(c, t) is { } unfit)

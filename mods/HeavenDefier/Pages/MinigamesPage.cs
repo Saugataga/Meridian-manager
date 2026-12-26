@@ -24,7 +24,7 @@ internal sealed class MinigamesPage : IPage
                 on => HeavenDefierMod.Set(() => S.PerfectAllMinigames = on, $"Every minigame perfect {(on ? "on" : "off")}"))
             .Unavailable(why)
             .Toggle("Skip to the result", "A perfect minigame plays itself out the moment it opens, and only the result is left. " +
-                    "It spends no pills, shields or treasures, and you can no longer back out. A tempered move still waits for you to release it.",
+                    "It spends no pills, shields or treasures, and you can no longer back out.",
                 () => S.SkipMinigames,
                 on => HeavenDefierMod.Set(() => S.SkipMinigames = on, $"Skip to the result {(on ? "on" : "off")}"))
             .Unavailable(why);

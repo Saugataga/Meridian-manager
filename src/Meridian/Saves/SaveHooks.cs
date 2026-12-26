@@ -108,8 +108,9 @@ internal static class SaveHooks
         {
             string dir = savesDir();
             SaveStore.Deleted(Path.Combine(dir, slot + ".save"));
-            for (int n = 0; n < 4; n++)
-                SaveStore.Deleted(Path.Combine(dir, $"{slot}.slot{n}.sav"));
+            // Slot saves: four before game 0.14.12, five since. Every one there is, whatever the count.
+            foreach (string sav in Directory.EnumerateFiles(dir, $"{slot}.slot*.sav"))
+                SaveStore.Deleted(sav);
         }
         catch (Exception e)
         {

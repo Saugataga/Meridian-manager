@@ -23,10 +23,10 @@ public sealed partial class Settings
     /// <summary>Arts may be created up to the highest grade whatever the realm.</summary>
     public bool NoArtGradeCap { get; set; }
 
-    /// <summary>Forging a method's traits: 99 rerolls and every lock the method allows.</summary>
+    /// <summary>A method refined within its grade may have its traits set anew (before 0.14.14: rerolls and locks; the key is kept).</summary>
     public bool ForgingPlenty { get; set; }
 
-    /// <summary>Every trait on a method the player forges rolls at its strongest.</summary>
+    /// <summary>Every trait of a method the player makes is held up as if by a whole concept (×1.25).</summary>
     public bool BestMethodTraits { get; set; }
 
     /// <summary>Forbidden arts take no lifespan, blood or cultivation from the player.</summary>

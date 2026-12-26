@@ -1,18 +1,21 @@
 using Cultivation.Sim.Arts;
 using Cultivation.Sim.Characters;
 using Cultivation.Sim.Minigames;
+using Cultivation.Sim.Worlds;
 using HarmonyLib;
 
 namespace HeavenDefier.Features;
 
 /// <summary>
-/// Move tempering. A tempered move keeps three measures (attack: power / accuracy / effect;
-/// defense: guard / hold / answer; movement: speed / evasion / trick; support: reach / span / ease),
-/// each 0-100, which MoveTemperingGame.Result turns into the move.
+/// Tempering an art by hand. By game 0.14.13 a move is no longer tempered on its own: an art of
+/// moves (attack, defense, movement, support) may be tempered by hand before it is created, in
+/// MoveTemperingGame. Its three measures (each 0-100) and its backlash make one score,
+/// (sum of the measures / 160) less a share for backlash, which ArtCreation.Create reads: the art's
+/// quality is ×(0.75 + 0.5 × score) and its chance to take moves by 0.15 + (score - 0.5) / 2.
+/// Backlash over 40 at the release hurts the spirit; backlash that reached 100 loses the art.
 ///
-/// Result() doesn't know who is tempering, so we note the character on the way in
-/// (ArtCreation.TemperMove for the player's own tempering, TemperByInstinct for the auto path)
-/// and only touch moves the player makes.
+/// Create receives the finished game and the character, so one prefix there does both switches,
+/// for the player only. An art made by instinct has no game (score 0.5) and is left alone.
 /// </summary>
 [Feature]
 internal static class TemperingFeature
@@ -21,23 +24,38 @@ internal static class TemperingFeature
     public const string BacklashFeature = "tempering.backlash";
     public const double Max = 100;
 
-    [ThreadStatic] private static Character? tempering;
+    private const string Create = "Cultivation.Sim.Arts.ArtCreation:Create";
 
-    private static AccessTools.FieldRef<MoveTemperingGame, double>? Backlash;
+    /// <summary>ArtCreation.Create(World, Character, ArtPlan, out string, out Composing, MoveTemperingGame): the shorter overload calls it.</summary>
+    private static readonly Type[] CreateArgs =
+    {
+        typeof(World), typeof(Character), typeof(ArtPlan), typeof(string).MakeByRefType(),
+        typeof(Composing).MakeByRefType(), typeof(MoveTemperingGame),
+    };
+
+    private static AccessTools.FieldRef<MoveTemperingGame, double>? first, second, infusion, backlash;
+    private static Action<Minigame, double>? setScore;
 
     public static void Install(Harmony harmony)
     {
-        const string temperMove = "Cultivation.Sim.Arts.ArtCreation:TemperMove";
-        const string byInstinct = "Cultivation.Sim.Arts.ArtCreation:TemperByInstinct";
-
-        Hooks.Patch(harmony, PerfectFeature, temperMove, typeof(TemperingFeature), prefix: nameof(TemperMovePrefix), finalizer: nameof(Clear));
-        Hooks.Patch(harmony, PerfectFeature, byInstinct, typeof(TemperingFeature), prefix: nameof(ByInstinctPrefix), finalizer: nameof(Clear));
-        Hooks.Patch(harmony, PerfectFeature, "Cultivation.Sim.Minigames.MoveTemperingGame:Result", typeof(TemperingFeature), postfix: nameof(ResultPostfix));
+        try
+        {
+            first = AccessTools.FieldRefAccess<MoveTemperingGame, double>("first");
+            second = AccessTools.FieldRefAccess<MoveTemperingGame, double>("second");
+            infusion = AccessTools.FieldRefAccess<MoveTemperingGame, double>("infusion");
+            setScore = AccessTools.MethodDelegate<Action<Minigame, double>>(
+                AccessTools.PropertySetter(typeof(Minigame), nameof(Minigame.Score)) ?? throw new MissingMethodException(nameof(Minigame), nameof(Minigame.Score)));
+            Hooks.Patch(harmony, PerfectFeature, Create, typeof(TemperingFeature), prefix: nameof(PerfectPrefix), args: CreateArgs);
+        }
+        catch (Exception e)
+        {
+            Hooks.MarkUnavailable(PerfectFeature, "MoveTemperingGame measures", e);
+        }
 
         try
         {
-            Backlash = AccessTools.FieldRefAccess<MoveTemperingGame, double>("backlash");
-            Hooks.Patch(harmony, BacklashFeature, temperMove, typeof(TemperingFeature), prefix: nameof(NoBacklashPrefix));
+            backlash = AccessTools.FieldRefAccess<MoveTemperingGame, double>("backlash");
+            Hooks.Patch(harmony, BacklashFeature, Create, typeof(TemperingFeature), prefix: nameof(NoBacklashPrefix), args: CreateArgs);
         }
         catch (Exception e)
         {
@@ -45,33 +63,24 @@ internal static class TemperingFeature
         }
     }
 
-    private static void TemperMovePrefix(Character c) => tempering = c;
+    private static bool HandTempered(Character c, MoveTemperingGame? game)
+        => game != null && !game.ByInstinct && !game.Backlashed && HeavenDefierMod.IsPlayer(c);
 
-    private static void ByInstinctPrefix(Character c) => tempering = c;
-
-    private static Exception? Clear(Exception? __exception)
+    /// <summary>The three measures at 100 and the score at its best, as a perfect tempering would leave them.</summary>
+    private static void PerfectPrefix(Character c, MoveTemperingGame? tempered)
     {
-        tempering = null;
-        return __exception;
-    }
-
-    private static void ResultPostfix(MoveTemperingGame __instance, TemperedMove? __result)
-    {
-        if (__result == null || !HeavenDefierMod.Settings.PerfectTempering || !HeavenDefierMod.IsPlayer(tempering))
+        if (!HeavenDefierMod.Settings.PerfectTempering || !HandTempered(c, tempered))
             return;
-
-        __result.Power = Max;
-        __result.Accuracy = Max;
-        // A plain attack release (no effect chosen) carries no effect by the game's rules: leave it at 0.
-        bool plainAttack = __instance.Kind == TechniqueKind.Attack && __result.Trait == TechniqueTrait.None;
-        if (!plainAttack)
-            __result.Infusion = Max;
+        first!(tempered!) = Max;
+        second!(tempered!) = Max;
+        infusion!(tempered!) = Max;
+        setScore!(tempered!, 1.0);
     }
 
-    /// <summary>Strain built up while tempering is cleared before the release, so it never cracks the meridians.</summary>
-    private static void NoBacklashPrefix(Character c, MoveTemperingGame game)
+    /// <summary>Strain left at the release is cleared, so it never tears at the meridians.</summary>
+    private static void NoBacklashPrefix(Character c, MoveTemperingGame? tempered)
     {
-        if (HeavenDefierMod.Settings.NoBacklashHarm && HeavenDefierMod.IsPlayer(c) && !game.Backlashed)
-            Backlash!(game) = 0;
+        if (HeavenDefierMod.Settings.NoBacklashHarm && HandTempered(c, tempered))
+            backlash!(tempered!) = 0;
     }
 }

@@ -135,12 +135,14 @@ internal static class InbornFeature
 
             var watch = Stopwatch.StartNew();
             var transpiler = new HarmonyMethod(typeof(InbornFeature), nameof(Transpiler));
+            var guard = new HarmonyMethod(typeof(InbornFeature), nameof(ScreenFinalizer));
             int failed = 0;
             foreach (MethodBase method in Targets())
             {
                 try
                 {
-                    harmony.Patch(method, transpiler: transpiler);
+                    bool screen = method.DeclaringType?.Assembly == ScreenAssembly;
+                    harmony.Patch(method, transpiler: transpiler, finalizer: screen ? guard : null);
                     PatchedMethods++;
                 }
                 catch (Exception e)
@@ -166,18 +168,28 @@ internal static class InbornFeature
         }
     }
 
+    /// <summary>The game's screens (SandboxCultivation.dll), as opposed to its rules (Cultivation.Sim.dll).</summary>
+    private static readonly Assembly ScreenAssembly = typeof(SandboxCultivation.Ui.CharacterText).Assembly;
+
+    /// <summary>True on Mono, the runtime the game uses on Android. Windows runs CoreCLR.</summary>
+    private static readonly bool OnMono = Type.GetType("Mono.RuntimeStructs") != null;
+
     /// <summary>
     /// Every method of Cultivation.Sim and SandboxCultivation that compares one of the three gifts
     /// with a constant. A quick pass over the raw IL finds methods that call a getter at all; the
     /// match itself is then checked on Harmony's reading of the original instructions.
+    ///
+    /// On Android the screens are left alone. Rewriting LocationTab.BuildLocalMap there emptied the
+    /// whole Location tab below the step buttons (0.3.5): the tab builds the lay of the land right
+    /// after them, and nothing after a failed call is drawn. The rules still answer for carried
+    /// gifts on Android; only the map's gold mark for carried Treasure-Seeking Eyes and the blood
+    /// debts line for carried Karmic Eyes on the character sheet stay with the chosen eyes.
     /// </summary>
     private static IEnumerable<MethodBase> Targets()
     {
-        Assembly[] assemblies =
-        {
-            typeof(Character).Assembly,
-            typeof(SandboxCultivation.Ui.CharacterText).Assembly,
-        };
+        Assembly[] assemblies = OnMono
+            ? new[] { typeof(Character).Assembly }
+            : new[] { typeof(Character).Assembly, ScreenAssembly };
         foreach (Assembly assembly in assemblies)
         {
             var calls = new Dictionary<int, bool>();
@@ -405,6 +417,20 @@ internal static class InbornFeature
             i += 2;
         }
         return code;
+    }
+
+    private static int screenWarnings;
+
+    /// <summary>
+    /// On a rewritten screen method (the Location tab's lay of the land, the character sheet): an
+    /// error is logged and dropped, so the rest of the screen is still drawn. The game builds a tab
+    /// in one pass, and an error part way through leaves everything after it blank.
+    /// </summary>
+    private static Exception? ScreenFinalizer(Exception? __exception, MethodBase __originalMethod)
+    {
+        if (__exception != null && Interlocked.Increment(ref screenWarnings) <= 5)
+            HeavenDefierMod.Instance.Log.Warn($"Carried gifts: {__originalMethod.DeclaringType?.Name}::{__originalMethod.Name} failed, the rest of the screen is drawn: {__exception}");
+        return null;
     }
 
     // --- Postfixes --------------------------------------------------------------------------------

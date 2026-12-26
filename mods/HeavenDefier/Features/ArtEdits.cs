@@ -41,9 +41,6 @@ internal static class ArtEdits
         }
     }
 
-    /// <summary>Lone moves are pieces to bind into arts: the game never practises, masters or refines them on their own.</summary>
-    public static bool IsArt(Technique t) => !t.IsLoneMove;
-
     // --- Learning -----------------------------------------------------------------------------------
 
     /// <summary>Why <paramref name="c"/> cannot take up <paramref name="t"/>, or null.</summary>
@@ -73,10 +70,10 @@ internal static class ArtEdits
 
     // --- Mastery ------------------------------------------------------------------------------------
 
-    /// <summary>Perfects one art. False if it is not known, is a lone move, or is perfected already.</summary>
+    /// <summary>Perfects one art. False if it is not known or is perfected already.</summary>
     public static bool Master(World world, Character c, int techniqueId)
     {
-        if (c.Knows(techniqueId) is not { } known || !world.Techniques.TryGetValue(techniqueId, out Technique? t) || !IsArt(t))
+        if (c.Knows(techniqueId) is not { } known || !world.Techniques.TryGetValue(techniqueId, out Technique? t))
             return false;
         if (known.Mastery >= Perfect)
             return false;
@@ -98,8 +95,6 @@ internal static class ArtEdits
             return Hooks.Why(RefineFeature) ?? "Unavailable in this game version.";
         if (c.Knows(techniqueId) == null || !world.Techniques.TryGetValue(techniqueId, out t))
             return "Not an art they know.";
-        if (!IsArt(t))
-            return "A lone move is a piece to build with: bind it into an art first.";
         if (t.Form == TechniqueForm.UnitedScripture)
             return "A scripture fused from three methods is already all they were.";
         return null;
