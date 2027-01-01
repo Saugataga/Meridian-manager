@@ -303,6 +303,12 @@ internal sealed class Panel
                 Log.Error($"Page {entry.Spec.Id} failed to refresh; it will stop updating.", e);
                 entry.Failed = true;
                 Toast($"The {entry.Spec.Title} page hit an error and stopped updating.", ToastKind.Error);
+                // Keep the error in sight on the page itself, not only in a toast that fades.
+                var error = new PageBuilder();
+                error.Section("This page stopped updating", $"{e.GetType().Name}: {e.Message}. See Meridian/logs/meridian.log for details.");
+                entry.Root?.QueueFree();
+                entry.Root = error.Root;
+                pageHost.AddChild(entry.Root);
                 return;
             }
         }

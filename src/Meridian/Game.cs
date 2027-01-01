@@ -55,6 +55,10 @@ public static class Game
         }).CallDeferred();
     }
 
+    /// <summary>
+    /// Since 0.14.16 the game has two game screens, the Classic UI (SandboxCultivation.Classic, the
+    /// default) and the new look (SandboxCultivation.Ui); both are an IHub.
+    /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void RefreshCore()
     {
@@ -62,7 +66,7 @@ public static class Game
             return;
         screenField ??= AccessTools.Field(typeof(SandboxCultivation.Main), "currentScreen")
             ?? throw new MissingFieldException("Main.currentScreen");
-        if (screenField.GetValue(Root) is SandboxCultivation.Ui.GameScreen screen)
+        if (screenField.GetValue(Root) is IHub screen && screen is GodotObject o && GodotObject.IsInstanceValid(o))
             screen.Refresh();
     }
 

@@ -55,6 +55,10 @@ internal static class StandingFeature
         "Cultivation.Sim.Social.Ambitions:Expose",
         "Cultivation.Sim.Events.EventCatalog:Resolve",
         "Cultivation.Sim.Systems.PlayerActions:AfterCombat",
+        // 0.14.16+: a great battle's merit, a blade laid in a house's hall, a far land's finds.
+        "Cultivation.Sim.Factions.BattleAftermath:War",
+        "Cultivation.Sim.Systems.Blades:LayDown",
+        "Cultivation.Sim.Worlds.FarLands:Credit",
     };
 
     public static void Install(Harmony harmony)
@@ -267,23 +271,23 @@ internal static class StandingFeature
 
     [ThreadStatic] private static int depth;
 
-    private static void EarnPrefix(out (Character? Player, int Before) __state)
+    private static void EarnPrefix(out (Character? Player, long Before) __state)
     {
         depth++;
         Character? p = depth == 1 && S.ContributionRate > 1 ? Game.Player : null;
         __state = (p, p?.Contribution ?? 0);
     }
 
-    private static void EarnFinalizer((Character? Player, int Before) __state)
+    private static void EarnFinalizer((Character? Player, long Before) __state)
     {
         depth--;
         if (__state.Player is not { } p || !ReferenceEquals(p, Game.Player))
             return;
-        long gained = (long)p.Contribution - __state.Before;
+        long gained = p.Contribution - __state.Before;
         if (gained <= 0)
             return;
         long extra = (long)Math.Round(gained * (S.ContributionRate - 1));
-        p.Contribution = (int)Math.Min(int.MaxValue, p.Contribution + extra);
+        p.Contribution = p.Contribution > long.MaxValue - extra ? long.MaxValue : p.Contribution + extra;
     }
 
     // --- Free exchange (player only) ------------------------------------------------------------

@@ -212,6 +212,7 @@ public static class ModLoader
             Assembly assembly = context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
             lock (modAssemblies)
                 modAssemblies[assembly] = manifest.Id;
+            ReportMissingMembers(manifest, assembly);
 
             Type[] entryTypes = assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(Mod)) && !t.IsAbstract).ToArray();
             if (entryTypes.Length != 1)
@@ -237,6 +238,32 @@ public static class ModLoader
         }
 
         Guard(mod, "OnLoad", () => mod.Instance!.OnLoad());
+    }
+
+    /// <summary>
+    /// Lists, once at load, what a mod's code names that this game version doesn't have (a mod built
+    /// for another version). The mod still loads; its patches are checked one by one as they go in
+    /// (<see cref="PatchCheck"/>), and other code that names a missing member fails only when run.
+    /// </summary>
+    private static void ReportMissingMembers(ModManifest manifest, Assembly assembly)
+    {
+        try
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            List<string> missing = PatchCheck.Audit(assembly);
+            if (missing.Count == 0)
+            {
+                Log.Debug($"{manifest.Id}: every game member it names is here ({watch.ElapsedMilliseconds} ms).");
+                return;
+            }
+            Log.Warn($"{manifest} was built for another game version: {missing.Count} of its methods name game members this version lacks. " +
+                     "Patches that need them are left out; look for an update of the mod.\n  " + string.Join("\n  ", missing.Take(30)) +
+                     (missing.Count > 30 ? $"\n  ...and {missing.Count - 30} more" : ""));
+        }
+        catch (Exception e)
+        {
+            Log.Debug($"Could not check {manifest.Id} against this game version: {e.Message}");
+        }
     }
 
     /// <summary>The id of the mod whose assembly this is, or null.</summary>

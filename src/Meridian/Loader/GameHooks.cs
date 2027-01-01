@@ -13,6 +13,7 @@ internal static class GameHooks
 
     public static void Install()
     {
+        GameErrors.Install();
         var harmony = new Harmony(HarmonyId);
         Hook(harmony, "SandboxCultivation.Main:_Ready", nameof(MainReadyPostfix), "GameReady will not fire");
         Hook(harmony, "SandboxCultivation.GameSession:Save", nameof(SavePostfix), "Events.Saved will not fire");
@@ -100,5 +101,6 @@ internal static class GameHooks
 
         Events.RaiseFrame();
         UI.Ui.Frame();
+        GameErrors.Frame();
     }
 }
