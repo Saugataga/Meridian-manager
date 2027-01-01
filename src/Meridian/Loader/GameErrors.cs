@@ -35,10 +35,15 @@ internal static class GameErrors
         inside = true;
         try
         {
+            // Only errors raised inside a patched game method ("Name_Patch1" on the stack) are the
+            // game's. Mods also throw these types on purpose and catch them (Heaven Defier throws
+            // MissingMethodException when a hook's target is gone, then leaves that switch out).
+            string stack = Environment.StackTrace;
+            if (!stack.Contains("_Patch", StringComparison.Ordinal))
+                return;
             string key = $"{e.GetType().Name}: {e.Message}";
             if (!seen.TryAdd(key, true))
                 return;
-            string stack = Environment.StackTrace;
             string owners = Owners(stack);
             Log.Error($"The game hit an error that a mod made for another game version causes: {key}" +
                       (owners.Length > 0 ? $"\nGame methods on the stack are patched by: {owners}" : "") +
@@ -62,7 +67,8 @@ internal static class GameErrors
         var owners = new SortedSet<string>(StringComparer.Ordinal);
         foreach (MethodBase method in HarmonyLib.Harmony.GetAllPatchedMethods())
         {
-            if (method.DeclaringType == null || !stack.Contains($"{method.DeclaringType.FullName}.{method.Name}_Patch", StringComparison.Ordinal))
+            // A stack trace writes a nested type as Outer.Inner, where FullName has Outer+Inner.
+            if (method.DeclaringType == null || !stack.Contains($"{method.DeclaringType.FullName?.Replace('+', '.')}.{method.Name}_Patch", StringComparison.Ordinal))
                 continue;
             if (HarmonyLib.Harmony.GetPatchInfo(method) is { } info)
                 owners.UnionWith(info.Owners.Where(o => o != GameHooks.HarmonyId));

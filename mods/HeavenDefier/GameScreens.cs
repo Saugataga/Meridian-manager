@@ -42,16 +42,25 @@ internal static class GameScreens
     public static Minigame? Game(object minigameOverlay) =>
         Field(minigameOverlay.GetType(), "game")?.GetValue(minigameOverlay) as Minigame;
 
-    /// <summary>True when the members read here are found in both looks.</summary>
+    /// <summary>The looks this game version has (Classic since 0.14.16, the new look since 0.14.15).</summary>
+    private static IEnumerable<string> Looks() =>
+        new[] { "SandboxCultivation.Classic", "SandboxCultivation.Ui" }
+            .Where(look => typeof(Main).Assembly.GetType($"{look}.GameScreen") != null);
+
+    /// <summary>
+    /// True when every look the game has keeps the members read here. A look the game no longer
+    /// ships is skipped, so dropping one doesn't cost the switches in the other; none at all fails.
+    /// </summary>
     public static bool Check(out string? problem)
     {
-        foreach (string look in new[] { "SandboxCultivation.Classic", "SandboxCultivation.Ui" })
+        Assembly game = typeof(Main).Assembly;
+        problem = "SandboxCultivation.Classic.GameScreen (no game screen of either look)";
+        foreach (string look in Looks())
         {
-            Assembly game = typeof(Main).Assembly;
-            Type? screen = game.GetType($"{look}.GameScreen");
+            Type screen = game.GetType($"{look}.GameScreen")!;
             Type? combat = game.GetType($"{look}.Overlays.CombatOverlay");
             Type? minigame = game.GetType($"{look}.Overlays.MinigameOverlay");
-            problem = screen == null || Field(screen, "overlay") == null ? $"{look}.GameScreen.overlay"
+            problem = Field(screen, "overlay") == null ? $"{look}.GameScreen.overlay"
                 : combat == null || Field(combat, "session") == null ? $"{look}.Overlays.CombatOverlay.session"
                 : Method(combat, "Render") == null ? $"{look}.Overlays.CombatOverlay.Render"
                 : Method(screen, "AfterAction") == null ? $"{look}.GameScreen.AfterAction"
@@ -60,16 +69,12 @@ internal static class GameScreens
             if (problem != null)
                 return false;
         }
-        problem = null;
-        return true;
+        return problem == null;
     }
 
-    /// <summary>The minigame screens of both looks, whose Render the minigame switches hook.</summary>
-    public static IEnumerable<string> MinigameRenders() => new[]
-    {
-        "SandboxCultivation.Classic.Overlays.MinigameOverlay:Render",
-        "SandboxCultivation.Ui.Overlays.MinigameOverlay:Render",
-    };
+    /// <summary>The minigame screen of each look the game has, whose Render the minigame switches hook.</summary>
+    public static IEnumerable<string> MinigameRenders() =>
+        Looks().Select(look => $"{look}.Overlays.MinigameOverlay:Render").ToList();
 
     /// <summary>Calls a screen's own parameterless method (Render, AfterAction).</summary>
     public static void Call(Control target, string method) => Method(target.GetType(), method)?.Invoke(target, null);
