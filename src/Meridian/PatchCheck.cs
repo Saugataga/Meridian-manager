@@ -83,8 +83,18 @@ public static class PatchCheck
             }
             // Only what each method names itself: its callees are listed on their own.
             foreach (MethodBase m in methods)
-                if (Own(m) is { } problem)
-                    found.Add(problem);
+            {
+                try
+                {
+                    if (Own(m) is { } problem)
+                        found.Add(problem);
+                }
+                catch (Exception e)
+                {
+                    // One unreadable method must not end the check of the rest.
+                    found.Add($"{type.Name}.{m.Name}: {e.Message}");
+                }
+            }
         }
         return found;
     }
@@ -179,6 +189,12 @@ public static class PatchCheck
         }
         catch (Exception e) when (e is InvalidOperationException or NotSupportedException)
         {
+            return result;
+        }
+        catch (Exception e) when (e is TypeLoadException or FileNotFoundException or MissingMemberException or BadImageFormatException)
+        {
+            // The body's own locals name a type this game lacks: the method can't run at all.
+            problem = $"{method.DeclaringType?.Name}.{method.Name} refers to something this game version lacks: {e.Message}";
             return result;
         }
         if (il == null)
