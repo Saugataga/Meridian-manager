@@ -1,4 +1,5 @@
 using HarmonyLib;
+using Meridian;
 
 namespace HeavenDefier;
 
@@ -26,6 +27,7 @@ internal static class Hooks
         try
         {
             var method = AccessTools.Method(target, args) ?? throw new MissingMethodException(target);
+            Verify(method, patches, prefix, postfix, finalizer);
             harmony.Patch(method,
                 prefix: prefix == null ? null : new HarmonyMethod(patches, prefix),
                 postfix: postfix == null ? null : new HarmonyMethod(patches, postfix),
@@ -35,6 +37,23 @@ internal static class Hooks
         catch (Exception e)
         {
             MarkUnavailable(feature, target, e);
+        }
+    }
+
+    /// <summary>
+    /// Throws when a patch method can't run against this game version (it names a member the game
+    /// lacks, or its parameters don't match the target's). Applied anyway, such a patch would throw
+    /// from inside the game's own method every time it runs, and break what the game was doing.
+    /// </summary>
+    public static void Verify(System.Reflection.MethodBase target, Type patches, params string?[] names)
+    {
+        foreach (string? name in names)
+        {
+            if (name == null)
+                continue;
+            var patch = AccessTools.Method(patches, name) ?? throw new MissingMethodException(patches.Name, name);
+            if (PatchCheck.Problem(target, patch) is { } problem)
+                throw new MissingMemberException(problem);
         }
     }
 

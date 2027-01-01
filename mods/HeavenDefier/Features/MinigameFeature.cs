@@ -3,7 +3,6 @@ using Cultivation.Sim.Arts;
 using Cultivation.Sim.Minigames;
 using HarmonyLib;
 using Meridian;
-using SandboxCultivation.Ui.Overlays;
 
 namespace HeavenDefier.Features;
 
@@ -134,7 +133,6 @@ internal static class MinigameFeature
 
     // --- Game internals ------------------------------------------------------------------------
 
-    private static AccessTools.FieldRef<MinigameOverlay, Minigame>? overlayGame;
     private static Action<Minigame, bool>? setSucceeded;
     private static Action<Minigame, double>? setScore;
     private static AccessTools.FieldRef<Minigame, List<string>>? log;
@@ -153,14 +151,14 @@ internal static class MinigameFeature
     private static readonly ConditionalWeakTable<Minigame, object> skipped = new();
     private static readonly object Done = new();
 
-    private const string RenderTarget = "SandboxCultivation.Ui.Overlays.MinigameOverlay:Render";
     private const int SkipSteps = 600;
 
     public static void Install(Harmony harmony)
     {
         try
         {
-            overlayGame = AccessTools.FieldRefAccess<MinigameOverlay, Minigame>("game");
+            if (!GameScreens.Check(out string? problem))
+                throw new MissingFieldException(problem);
             setSucceeded = Setter<Minigame, bool>(nameof(Minigame.Succeeded));
             setScore = Setter<Minigame, double>(nameof(Minigame.Score));
             log = AccessTools.FieldRefAccess<Minigame, List<string>>("Log");
@@ -191,7 +189,9 @@ internal static class MinigameFeature
             setBacklashed = Setter<MoveTemperingGame, bool>(nameof(MoveTemperingGame.Backlashed));
         });
 
-        Hooks.Patch(harmony, PerfectFeature, RenderTarget, typeof(MinigameFeature), prefix: nameof(RenderPrefix));
+        // The minigame screen of each look (Classic, the default since 0.14.16, and the new look).
+        foreach (string render in GameScreens.MinigameRenders())
+            Hooks.Patch(harmony, PerfectFeature, render, typeof(MinigameFeature), prefix: nameof(RenderPrefix));
     }
 
     private static void Guard(string key, string target, Action resolve)
@@ -216,13 +216,13 @@ internal static class MinigameFeature
 
     /// <summary>Runs as the overlay opens and after every move, before it draws the game (and,
     /// once the game is over, before it offers Continue, which hands the result on).</summary>
-    private static void RenderPrefix(MinigameOverlay __instance)
+    private static void RenderPrefix(object __instance)
     {
         try
         {
             if (Game.Player == null)
                 return;
-            Minigame game = overlayGame!(__instance);
+            Minigame? game = GameScreens.Game(__instance);
             if (game == null)
                 return;
             Kind? kind = KindOf(game);

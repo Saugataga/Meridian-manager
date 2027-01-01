@@ -8,8 +8,6 @@ using Cultivation.Sim.Worlds;
 using Godot;
 using HarmonyLib;
 using Meridian;
-using SandboxCultivation.Ui;
-using SandboxCultivation.Ui.Overlays;
 
 namespace HeavenDefier.Features;
 
@@ -55,10 +53,7 @@ internal static class CombatFeature
     private static Settings S => HeavenDefierMod.Settings;
 
     private static Action<CombatSession>? checkEnd;
-    private static Action<CombatOverlay>? render;
-    private static AccessTools.FieldRef<SandboxCultivation.Main, Control?>? currentScreen;
-    private static AccessTools.FieldRef<GameScreen, Overlay?>? screenOverlay;
-    private static AccessTools.FieldRef<CombatOverlay, CombatSession>? overlaySession;
+    private static bool screensKnown;
 
     public static void Install(HarmonyLib.Harmony h)
     {
@@ -109,20 +104,15 @@ internal static class CombatFeature
             Hooks.MarkUnavailable(LiveFeature, $"{Session}.CheckEnd", e);
         }
 
-        // The fight on screen: Main.currentScreen -> GameScreen.overlay -> CombatOverlay.session.
-        try
+        // The fight on screen: Main.Screen -> GameScreen.overlay -> CombatOverlay.session, in either look.
+        if (GameScreens.Check(out string? problem))
+            screensKnown = true;
+        else
         {
-            currentScreen = AccessTools.FieldRefAccess<SandboxCultivation.Main, Control?>("currentScreen");
-            screenOverlay = AccessTools.FieldRefAccess<GameScreen, Overlay?>("overlay");
-            overlaySession = AccessTools.FieldRefAccess<CombatOverlay, CombatSession>("session");
-            MethodInfo method = AccessTools.Method(typeof(CombatOverlay), "Render") ?? throw new MissingMethodException("CombatOverlay.Render");
-            render = AccessTools.MethodDelegate<Action<CombatOverlay>>(method);
-        }
-        catch (Exception e)
-        {
-            Hooks.MarkUnavailable(LiveFeature, "SandboxCultivation.Ui.Overlays.CombatOverlay", e);
+            var e = new MissingFieldException(problem);
+            Hooks.MarkUnavailable(LiveFeature, problem!, e);
             // Without seeing the battle screen, a fight on it could be taken for an unseen one.
-            Hooks.MarkUnavailable(UnseenFeature, "SandboxCultivation.Ui.Overlays.CombatOverlay", e);
+            Hooks.MarkUnavailable(UnseenFeature, problem!, e);
         }
 
         // Every round of every fight passes through PlayRound (AutoResolve is only a loop over it).
@@ -136,7 +126,8 @@ internal static class CombatFeature
             return;
         try
         {
-            h.Patch(target ?? throw new MissingMethodException(name),
+            Hooks.Verify(target ?? throw new MissingMethodException(name), patches, prefix, postfix);
+            h.Patch(target,
                 prefix: prefix == null ? null : new HarmonyMethod(patches, prefix),
                 postfix: postfix == null ? null : new HarmonyMethod(patches, postfix),
                 transpiler: Meridian.MonoHooks.Transpiler);
@@ -372,21 +363,14 @@ internal static class CombatFeature
 
     // --- The fight on screen ---------------------------------------------------------------------
 
-    private static CombatOverlay? ScreenOverlay()
-    {
-        if (currentScreen == null || screenOverlay == null || Game.Root is not SandboxCultivation.Main main)
-            return null;
-        if (currentScreen(main) is not GameScreen screen || !GodotObject.IsInstanceValid(screen))
-            return null;
-        return screenOverlay(screen) is CombatOverlay o && GodotObject.IsInstanceValid(o) ? o : null;
-    }
+    private static Control? ScreenOverlay() => screensKnown ? GameScreens.CombatOverlay() : null;
 
     /// <summary>True when this fight is the one on the battle screen. When unsure, says it is.</summary>
     private static bool OnScreen(CombatSession s)
     {
         try
         {
-            return overlaySession == null || (ScreenOverlay() is { } o && ReferenceEquals(overlaySession(o), s));
+            return !screensKnown || (ScreenOverlay() is { } o && ReferenceEquals(GameScreens.Session(o), s));
         }
         catch (Exception)
         {
@@ -401,7 +385,7 @@ internal static class CombatFeature
             return null;
         try
         {
-            return ScreenOverlay() is { } o && overlaySession!(o) is { Over: false } s && PlayerIn(s) != null ? s : null;
+            return ScreenOverlay() is { } o && GameScreens.Session(o) is { Over: false } s && PlayerIn(s) != null ? s : null;
         }
         catch (Exception)
         {
@@ -413,7 +397,7 @@ internal static class CombatFeature
     public static void RedrawFight()
     {
         if (ScreenOverlay() is { } o)
-            render?.Invoke(o);
+            GameScreens.Call(o, "Render");
     }
 
     /// <summary>

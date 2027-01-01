@@ -41,9 +41,9 @@ internal sealed class StandingPage : IPage
                 : "");
 
         page.Section("Contribution", "Earned by serving the sect or clan, spent in its treasury and library.").RequiresJourney()
-            .Number("Contribution points", "The one being edited.", 0, int.MaxValue,
+            .Number("Contribution points", "The one being edited.", 0, 1e15,
                 () => Target.Current?.Contribution ?? 0,
-                v => { if (Target.Current is { } c) c.Contribution = (int)v; },
+                v => { if (Target.Current is { } c) c.Contribution = (long)v; },
                 ("+1k", 1_000), ("+10k", 10_000));
 
         page.Section(() => Game.World is { } w && Target.Current is { } c && StandingFeature.FactionOf(w, c) is { } f

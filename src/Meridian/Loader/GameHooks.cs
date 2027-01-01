@@ -22,6 +22,7 @@ internal static class GameHooks
 
     public static void Install()
     {
+        GameErrors.Install();
         var harmony = new Harmony(HarmonyId);
         ReadyHooked = Hook(harmony, ReadyTarget, nameof(MainReadyPostfix), "GameReady will not fire", out string result);
         ReadyHookResult = result;
@@ -138,5 +139,6 @@ internal static class GameHooks
 
         Events.RaiseFrame();
         UI.Ui.Frame();
+        GameErrors.Frame();
     }
 }

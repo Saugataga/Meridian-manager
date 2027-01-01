@@ -24,7 +24,9 @@ namespace HeavenDefier.Features;
 /// sees the chosen gift as the one a rite can tear out or a rebirth passes on.
 ///
 /// In 0.14.11 that is 73 checks in 62 methods, two of them the value-type instantiations of the
-/// generic CultivationSystem.Gather (cultivation speed: Twin Soul, Eyes of Yin and Death).
+/// generic CultivationSystem.Gather (cultivation speed: Twin Soul, Eyes of Yin and Death). Since
+/// 0.14.15 the game asks most questions about eyes through InbornGifts.Has and AnyEyes (made and
+/// sewn-in eyes count there), which get a postfix; 0.14.18 leaves 43 checks in 40 methods to rewrite.
 ///
 /// Not covered, on purpose: the gaze in a fight (CombatSession.Gaze and GazeChoice switch on the
 /// chosen eyes, InbornGifts.Gazes asks "eyes >= Petrifying", one gaze a fight), so the gaze stays
@@ -158,6 +160,11 @@ internal static class InbornFeature
             Hooks.Patch(harmony, StackFeature, "Cultivation.Sim.Characters.InbornGifts:Lines", typeof(InbornFeature), postfix: nameof(LinesPostfix));
             Hooks.Patch(harmony, StackFeature, "Cultivation.Sim.Characters.InbornGifts:SeenBy", typeof(InbornFeature), postfix: nameof(SeenByPostfix));
             Hooks.Patch(harmony, StackFeature, "Cultivation.Sim.Characters.InbornGifts:Any", typeof(InbornFeature), postfix: nameof(AnyPostfix));
+            // Since 0.14.15 most of the game asks InbornGifts.Has(c, eyes) (own, made or sewn-in eyes)
+            // instead of comparing c.Eyes with a constant, and AnyEyes instead of c.Eyes != None.
+            Hooks.Patch(harmony, StackFeature, "Cultivation.Sim.Characters.InbornGifts:Has", typeof(InbornFeature), postfix: nameof(HasPostfix),
+                args: new[] { typeof(Character), typeof(SpecialEyes) });
+            Hooks.Patch(harmony, StackFeature, "Cultivation.Sim.Characters.InbornGifts:AnyEyes", typeof(InbornFeature), postfix: nameof(AnyEyesPostfix));
             Hooks.Patch(harmony, StackFeature, "Cultivation.Sim.Characters.InbornGifts:Worth", typeof(InbornFeature), postfix: nameof(WorthPostfix));
 
             HeavenDefierMod.Instance.Log.Info($"Carried gifts: {PatchedSites} gift checks in {PatchedMethods} game methods answer for carried gifts ({failed} failed, {watch.ElapsedMilliseconds} ms).");
@@ -441,6 +448,11 @@ internal static class InbornFeature
         Dictionary<Character, Masks>? map = carried;
         if (map == null || !map.TryGetValue(c, out Masks? m))
             return;
+        // Since 0.14.18 the game multiplies the bone's pace by Dao-Comprehending Eyes, but asks only
+        // when c has chosen or sewn-in eyes. Take the bone part alone, then put the eyes back on.
+        bool daoEyes = InbornGifts.Has(c, SpecialEyes.DaoComprehending); // HasPostfix counts carried eyes
+        if (daoEyes && (c.Eyes != SpecialEyes.None || c.Body.Spliced.Count > 0))
+            __result /= InbornGifts.DaoEyePace;
         foreach (CarriedBone b in m.BoneList)
         {
             foreach (DaoPath d in InbornGifts.DaosOf(b.Bone, b.Dao))
@@ -456,25 +468,33 @@ internal static class InbornFeature
                 __result = Math.Max(__result, pace);
             }
         }
+        if (daoEyes)
+            __result *= InbornGifts.DaoEyePace;
     }
 
-    /// <summary>The character sheet's gift list (CharacterText.Gifts): each carried gift after the chosen one of its kind.</summary>
+    /// <summary>
+    /// The character sheet's gift list (CharacterText.Gifts): each carried gift after the game's own
+    /// lines of its kind (the chosen or made eyes and any sewn in, the bone, the soul).
+    /// </summary>
     private static void LinesPostfix(Character c, ref List<(string Name, string Words, string Effect)> __result)
     {
-        if (Of(c) is not { } k)
+        if (Of(c) is not { } k || __result == null)
             return;
-        var lines = new List<(string, string, string)>();
-        if (c.Eyes != SpecialEyes.None)
-            lines.Add(Line(c.Eyes));
-        lines.AddRange(k.Eyes.Select(Line));
-        if (c.Bone != DaoBone.None)
-            lines.Add(Line(c.Bone, c.BoneDao));
-        lines.AddRange(k.Bones.Select(b => Line(b.Bone, b.Dao)));
-        if (c.SoulNature != SoulNature.None)
-            lines.Add(Line(c.SoulNature));
-        lines.AddRange(k.Souls.Select(Line));
+        var lines = new List<(string Name, string Words, string Effect)>(__result);
+        int at = Math.Min(lines.Count, (c.Eyes != SpecialEyes.None ? 1 : 0) + SewnEyes(c).Count());
+        lines.InsertRange(at, k.Eyes.Select(Line));
+        at += k.Eyes.Count + (c.Bone != DaoBone.None ? 1 : 0);
+        at = Math.Min(lines.Count, at);
+        lines.InsertRange(at, k.Bones.Select(b => Line(b.Bone, b.Dao)));
+        at += k.Bones.Count + (c.SoulNature != SoulNature.None ? 1 : 0);
+        at = Math.Min(lines.Count, at);
+        lines.InsertRange(at, k.Souls.Select(Line));
         __result = lines;
     }
+
+    /// <summary>Eyes sewn into the body that still see, as the game's gift list counts them.</summary>
+    private static IEnumerable<SpecialEyes> SewnEyes(Character c) =>
+        c.Body.Spliced.Where(s => s.Kind == Cultivation.Sim.Bodies.FleshPart.Eyes && s.Gift != SpecialEyes.None && !s.Inert).Select(s => s.Gift);
 
     private static (string, string, string) Line(SpecialEyes e) => (InbornGifts.Of(e).Name, InbornGifts.Of(e).Words, InbornGifts.Of(e).Effect);
 
@@ -490,7 +510,8 @@ internal static class InbornFeature
         bool deep = viewer.Id == c.Id || (DivineSense.Unlocked(viewer) && DivineSense.CanGauge(viewer, c));
         var names = new List<string>();
         if (c.Eyes != SpecialEyes.None)
-            names.Add(InbornGifts.Of(c.Eyes).Name);
+            names.Add(InbornGifts.EyesName(c));
+        names.AddRange(SewnEyes(c).Select(e => InbornGifts.Of(e).Name + ", sewn in"));
         names.AddRange(k.Eyes.Select(e => InbornGifts.Of(e).Name));
         if (deep)
         {
@@ -500,6 +521,8 @@ internal static class InbornFeature
             if (c.SoulNature != SoulNature.None)
                 names.Add(InbornGifts.Of(c.SoulNature).Name);
             names.AddRange(k.Souls.Select(s => InbornGifts.Of(s).Name));
+            if (GiftSets.Of(c) is { } set)
+                names.Add(GiftSets.Name(set));
         }
         __result = names.Count == 0 ? null : string.Join(", ", names);
     }
@@ -507,6 +530,19 @@ internal static class InbornFeature
     private static void AnyPostfix(Character c, ref bool __result)
     {
         if (!__result && Of(c) is { Empty: false })
+            __result = true;
+    }
+
+    /// <summary>InbornGifts.Has (0.14.15+): a carried pair of eyes answers as the chosen ones do.</summary>
+    private static void HasPostfix(Character c, SpecialEyes e, ref bool __result)
+    {
+        if (!__result && e != SpecialEyes.None && HasEyes(c, (int)e))
+            __result = true;
+    }
+
+    private static void AnyEyesPostfix(Character c, ref bool __result)
+    {
+        if (!__result && Of(c) is { Eyes.Count: > 0 })
             __result = true;
     }
 

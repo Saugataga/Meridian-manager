@@ -8,8 +8,6 @@ using Cultivation.Sim.Worlds;
 using Godot;
 using HarmonyLib;
 using Meridian;
-using SandboxCultivation.Ui;
-using SandboxCultivation.Ui.Overlays;
 
 namespace HeavenDefier.Features;
 
@@ -57,13 +55,13 @@ internal static class FateFeature
 
         try
         {
-            screenField = AccessTools.FieldRefAccess<SandboxCultivation.Main, Control?>("currentScreen");
-            overlayField = AccessTools.FieldRefAccess<GameScreen, Overlay?>("overlay");
+            if (!GameScreens.Check(out string? problem))
+                throw new MissingFieldException(problem);
             _ = AccessTools.Method(typeof(EventCatalog), nameof(EventCatalog.Trigger)) ?? throw new MissingMethodException("EventCatalog.Trigger");
         }
         catch (Exception e)
         {
-            Hooks.MarkUnavailable(NowFeature, "SandboxCultivation.Ui.GameScreen", e);
+            Hooks.MarkUnavailable(NowFeature, "SandboxCultivation.Classic.GameScreen", e);
         }
     }
 
@@ -181,15 +179,7 @@ internal static class FateFeature
 
     // --- Happen now --------------------------------------------------------------------------------
 
-    private static AccessTools.FieldRef<SandboxCultivation.Main, Control?>? screenField;
-    private static AccessTools.FieldRef<GameScreen, Overlay?>? overlayField;
-
-    private static GameScreen? Screen()
-    {
-        if (screenField == null || Game.Root is not SandboxCultivation.Main main)
-            return null;
-        return screenField(main) is GameScreen screen && GodotObject.IsInstanceValid(screen) ? screen : null;
-    }
+    private static Control? Screen() => GameScreens.Current();
 
     /// <summary>Why no event can be started now, or null if one can.</summary>
     public static string? Blocked(World w, Character p)
@@ -202,10 +192,10 @@ internal static class FateFeature
             return "Not inside a secret realm.";
         if (w.PlayerSecluded || InnerWorld.InPocket(w, p))
             return "Nothing finds you in seclusion.";
-        GameScreen? screen = Screen();
+        Control? screen = Screen();
         if (screen == null)
             return "Return to the game screen first.";
-        if (overlayField != null && overlayField(screen) != null)
+        if (GameScreens.Overlay(screen) != null)
             return "Finish what is on screen first.";
         return null;
     }
@@ -268,7 +258,7 @@ internal static class FateFeature
             try
             {
                 if (Screen() is { } screen)
-                    screen.AfterAction();
+                    GameScreens.Call(screen, "AfterAction");
             }
             catch (Exception e)
             {

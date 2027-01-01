@@ -546,6 +546,8 @@ public sealed class SectionBuilder
     private static bool HasOption(Control control) =>
         control is OptionButton || control.GetChildren().Any(c => c is OptionButton);
 
+    private const int MaxOptionChars = 34;
+
     private static OptionButton MakeOption(IReadOnlyList<string> options)
     {
         var option = new OptionButton { CustomMinimumSize = new Vector2(190, 0), FocusMode = Control.FocusModeEnum.None, FitToLongestItem = true };
@@ -561,6 +563,16 @@ public sealed class SectionBuilder
         }
         for (int i = 0; i < options.Count; i++)
             option.AddItem(options[i], i);
+        // One very long item (a game list grows with each version) would widen the whole page past
+        // the window: such a list gets a fixed width and cuts the shown text short; the open list
+        // still shows every item whole.
+        if (options.Any(o => o.Length > MaxOptionChars))
+        {
+            option.FitToLongestItem = false;
+            option.ClipText = true;
+            option.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            option.CustomMinimumSize = new Vector2(320, 0);
+        }
         return option;
     }
 
